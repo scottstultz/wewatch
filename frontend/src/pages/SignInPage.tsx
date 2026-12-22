@@ -24,6 +24,9 @@ function SignInPage() {
   const [error, setError] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // No form fields until asked for (#430): iOS AutoFill focuses one on launch, and the keyboard
+  // then covers the Google button.
+  const [showEmailForm, setShowEmailForm] = useState(false)
 
   useEffect(() => {
     if (token) {
@@ -75,6 +78,7 @@ function SignInPage() {
 
   function switchMode(newMode: AuthMode) {
     setMode(newMode)
+    setShowEmailForm(true)
     setError(null)
     setFieldError(null)
     setEmail('')
@@ -154,7 +158,11 @@ function SignInPage() {
           <p className="sign-in-error">Your session expired. Please sign in again.</p>
         )}
 
-        {mode === 'signin' ? (
+        {!showEmailForm ? (
+          <button className="sign-in-email-btn" type="button" onClick={() => setShowEmailForm(true)}>
+            Sign in with email
+          </button>
+        ) : mode === 'signin' ? (
           <form className="sign-in-form" onSubmit={handleSignIn}>
             <input
               className="sign-in-input"

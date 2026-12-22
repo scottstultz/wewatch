@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SignInPage from './SignInPage'
 import { AuthProvider } from '../contexts/AuthContext'
@@ -42,6 +42,16 @@ function withError(message: string, status: number): Error {
   const err = new Error(message) as Error & { status: number }
   err.status = status
   return err
+}
+
+function renderPage() {
+  render(
+    <MemoryRouter>
+      <AuthProvider>
+        <SignInPage />
+      </AuthProvider>
+    </MemoryRouter>,
+  )
 }
 
 describe('SignInPage', () => {
@@ -91,5 +101,50 @@ describe('SignInPage', () => {
     await googleCallback()({ credential: 'google-credential' })
 
     expect(await screen.findByText('Sign-in failed. Please try again.')).toBeInTheDocument()
+  })
+
+  // #430: iOS AutoFill focuses a sign-in field on launch and opens the keyboard over the Google
+  // button, so no field may exist until the user asks for one.
+  describe('email form on request (#430)', () => {
+    beforeEach(() => {
+      stubGoogleIdentityServices()
+    })
+
+    it('renders no form fields on load', () => {
+      renderPage()
+
+      expect(document.querySelector('input')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Sign in with email' })).toBeInTheDocument()
+    })
+
+    it('shows the sign-in fields when asked, without focusing one', () => {
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in with email' }))
+
+      expect(screen.getByPlaceholderText('Email')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('Password')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Sign in with email' })).not.toBeInTheDocument()
+      expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement)
+    })
+
+    it('shows the register fields from "Create one", without focusing one', () => {
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Create one' }))
+
+      expect(screen.getByPlaceholderText('Display name')).toBeInTheDocument()
+      expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement)
+    })
+
+    it('shows the session-expired message while the form is hidden', async () => {
+      const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 }))
+      localStorage.setItem('wewatch_token', `header.${payload}.signature`)
+
+      renderPage()
+
+      expect(await screen.findByText('Your session expired. Please sign in again.')).toBeInTheDocument()
+      expect(document.querySelector('input')).toBeNull()
+    })
   })
 })
