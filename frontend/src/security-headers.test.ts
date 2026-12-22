@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 // Like manifest.test.ts, this asserts on a file rather than a component, so it reads straight off
@@ -80,5 +80,50 @@ describe('nginx security headers', () => {
         'add_header',
       )
     }
+  })
+})
+
+// The session JWT stays in localStorage by decision (#428), so any script running on the page can
+// read it. That is acceptable only while the facts below hold: if one of these tests goes red,
+// reopen the decision in docs/architecture.md rather than just updating the expectation.
+describe('localStorage JWT compensating controls (#428)', () => {
+  it('records the decision, the CSP dependency and the revisit triggers', () => {
+    const architecture = readFileSync(projectFile('../docs/architecture.md'), 'utf-8')
+    const section = architecture
+      .split(/^#{2,3} /m)
+      .find((part) => part.split('\n')[0].includes('(#428)'))
+
+    expect(section, 'docs/architecture.md has no (#428) section').toBeDefined()
+    expect(section).toContain('localStorage')
+    expect(section).toContain('httpOnly')
+    expect(section).toContain('script-src')
+    expect(section).toMatch(/revisit/i)
+  })
+
+  // Exact lists, not just "no 'unsafe-*'": a wildcard, a scheme such as https: or data:, or another
+  // host would let foreign script run while still passing the #337 checks.
+  it('runs script only from our own origin and the Google sign-in client', () => {
+    expect(directive('script-src')).toEqual([
+      "'self'",
+      'https://accounts.google.com/gsi/client',
+    ])
+  })
+
+  it('connects only to our own origin and Google sign-in', () => {
+    expect(directive('connect-src')).toEqual(["'self'", 'https://accounts.google.com/gsi/'])
+  })
+
+  it('has no raw-HTML or string-to-code sink in the app source', () => {
+    const sink =
+      /dangerouslySetInnerHTML|\b(?:inner|outer)HTML\b|insertAdjacentHTML|document\.write|\beval\(|new Function\b/
+    const sources = readdirSync(projectFile('src'), { recursive: true, encoding: 'utf-8' }).filter(
+      (file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file),
+    )
+    expect(sources.length).toBeGreaterThan(0)
+
+    const offenders = sources.filter((file) =>
+      sink.test(readFileSync(projectFile(`src/${file}`), 'utf-8')),
+    )
+    expect(offenders, 'these files can turn a string into markup or code').toEqual([])
   })
 })

@@ -1209,6 +1209,41 @@ execution. **`script-src` stays strict** and that is the directive doing the rea
 external module bundle and the built `dist/index.html` contains no inline script, so no
 `'unsafe-inline'` or `'unsafe-eval'` is needed there. Keep it that way — a test asserts it.
 
+### The session JWT stays in localStorage (#428)
+
+**Decision (2026-12-22): keep it there, rather than move it to an `httpOnly` cookie.** The strict
+`script-src` above is the compensating control, so the two stand or fall together.
+
+What a cookie would buy: script injected into the page could no longer *copy* the token. That is a
+real gain, because there is no revocation and a stolen token in active use keeps renewing itself
+(#293). What it would not buy: injected script could still act as the user for as long as the page
+is open, since the browser attaches the cookie for it.
+
+What a migration would involve:
+
+- CSRF protection. It is disabled in `SecurityConfig`, which is safe only because the browser never
+  attaches a Bearer header on its own. `SameSite` would help but should not be the only defense.
+- A logout endpoint, since JavaScript cannot delete an `httpOnly` cookie.
+- Another way for the client to know it is signed in and when that ends. `AuthContext` reads the
+  token synchronously on first render (#308), and re-checks its expiry on tab restore (#242) and on
+  a timer.
+- Reading the token from the cookie in the resource server and in `TokenRefreshFilter`, and rotating
+  it with `Set-Cookie` instead of `X-Refreshed-Token`.
+- One forced sign-in for everyone.
+
+For an allowlist-gated, low-sensitivity app with no known XSS sink, that cost outweighs the gain.
+
+⚠️ **The CSP keeps foreign script from running; it does not contain script that does run.**
+`connect-src` blocks a `fetch` to another host, but script can still send the token away by navigating
+the page to a URL that contains it. Don't loosen `script-src` on the theory that `connect-src` is a
+second barrier.
+
+**Revisit this if** sign-up opens beyond the allowlist (#293 already calls for revocable refresh
+tokens then), a third-party script other than Google sign-in is added, or the app starts rendering
+raw HTML. The `#428` tests in `src/security-headers.test.ts` go red on the last two: they pin
+`script-src` and `connect-src` exactly, and scan `frontend/src` for raw-HTML and `eval`-style sinks.
+The scan covers our own source only, not dependencies.
+
 ### Two traps in the nginx config itself
 
 ⚠️ **`add_header` in a `location` block silently drops every header declared in `server`.** nginx
