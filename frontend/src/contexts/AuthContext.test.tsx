@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './AuthContext'
 import { getCurrentUser, UnauthorizedError } from '../services/api'
 import { notifyTokenRefreshed } from '../services/auth'
 import type { BackendUser } from '../services/api'
+import { makeBase64UrlToken, URL_ALPHABET_EMAIL } from '../test/jwt'
 
 // Mock at the service layer (#287 convention): getCurrentUser is the only
 // network call AuthContext makes itself; UnauthorizedError stays real so
@@ -76,6 +77,24 @@ describe('AuthContext bootstrap', () => {
     )
     expect(mockGetCurrentUser).toHaveBeenCalledWith(token)
     expect(screen.getByTestId('expired')).toHaveTextContent('false')
+  })
+
+  it('keeps a valid stored token whose payload uses the base64url alphabet (#423)', async () => {
+    const token = makeBase64UrlToken({
+      sub: '7',
+      email: URL_ALPHABET_EMAIL,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    })
+    localStorage.setItem(TOKEN_KEY, token)
+
+    renderAuth()
+
+    expect(screen.getByTestId('token')).toHaveTextContent(token)
+    await waitFor(() =>
+      expect(screen.getByTestId('user')).toHaveTextContent('user@example.com'),
+    )
+    expect(screen.getByTestId('expired')).toHaveTextContent('false')
+    expect(localStorage.getItem(TOKEN_KEY)).toBe(token)
   })
 
   it('starts signed out when no token is stored', () => {
