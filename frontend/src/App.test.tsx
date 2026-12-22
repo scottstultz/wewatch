@@ -116,6 +116,7 @@ describe('deep links to protected routes (#308)', () => {
     // Bounced to sign-in first
     expect(screen.getByText('Sign in to continue')).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with email' }))
     fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'user@example.com' } })
     fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'hunter2xx' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))

@@ -488,6 +488,23 @@ a {
   color: #64748b;
 }
 
+.sign-in-email-btn {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.sign-in-email-btn:hover {
+  border-color: #6366f1;
+}
+
 .sign-in-submit {
   width: 100%;
   padding: 10px;
