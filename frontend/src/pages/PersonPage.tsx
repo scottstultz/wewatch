@@ -5,6 +5,7 @@ import { useWatchlists } from '../contexts/WatchlistContext'
 import { PersonSilhouette } from '../components/OverviewCastPanel'
 import TitleCard, { cardKey } from '../components/TitleCard'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
+import { formatYear } from '../utils/formatYear'
 import type { PersonDetailResponse, TitleSearchResponse } from '../types/api'
 
 type CreditFilter = 'all' | 'MOVIE' | 'TV'
@@ -19,12 +20,6 @@ const FILTER_LABELS: Record<CreditFilter, string> = {
 const ORDER_LABELS: Record<CreditOrder, string> = {
   popularity: 'Popularity',
   newest: 'Newest',
-}
-
-function yearOf(dateStr: string | null): string | null {
-  if (!dateStr) return null
-  const d = new Date(dateStr)
-  return Number.isNaN(d.getTime()) ? null : String(d.getFullYear())
 }
 
 function timeOf(dateStr: string | null): number | null {
@@ -178,7 +173,7 @@ function PersonPage() {
   // Nothing is sliced here — both orders show the same credits, so a person at
   // the mapper's 100-credit cap keeps all 100 either way.
   const shownCredits = order === 'newest' ? [...filteredCredits].sort(byNewest) : filteredCredits
-  const birthYear = yearOf(person?.birthday ?? null)
+  const birthYear = formatYear(person?.birthday ?? null)
 
   return (
     <div className="page">

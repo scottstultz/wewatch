@@ -1,4 +1,5 @@
 import StatusPicker, { STATUS_LABELS } from './StatusPicker'
+import { formatYear } from '../utils/formatYear'
 import type { TitleSearchResponse, WatchProvider, WatchStatus } from '../types/api'
 
 export type AddHandler = (title: TitleSearchResponse, status: WatchStatus) => void
@@ -38,6 +39,7 @@ function TitleCard({ title, status, isPicking, onAdd, onChangeStatus, onTogglePi
     .map(id => providersById?.get(id))
     .filter((p): p is WatchProvider => p != null)
     .slice(0, 3)
+  const year = formatYear(title.releaseDate)
   return (
     <article
       className="title-card title-card-clickable"
@@ -79,9 +81,7 @@ function TitleCard({ title, status, isPicking, onAdd, onChangeStatus, onTogglePi
           {title.type === 'MOVIE' ? 'Movie' : 'TV Show'}
         </span>
         <p className="title-name">{title.name}</p>
-        {title.releaseDate && (
-          <p className="title-year">{new Date(title.releaseDate).getFullYear()}</p>
-        )}
+        {year && <p className="title-year">{year}</p>}
         {/* Only a person's filmography sends this (#401); absent everywhere else,
             and blank on the credits TMDB hasn't detailed — render nothing, not a gap */}
         {title.character && (

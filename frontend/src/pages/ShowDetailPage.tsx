@@ -7,6 +7,7 @@ import ThumbsRating from '../components/ThumbsRating'
 import TitleCard, { cardKey } from '../components/TitleCard'
 import WhereToWatch from '../components/WhereToWatch'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
+import { formatYear } from '../utils/formatYear'
 import type {
   EpisodeDetail,
   EpisodeProgress,
@@ -38,12 +39,6 @@ function isFutureDate(dateStr: string | null): boolean {
   } catch {
     return false
   }
-}
-
-function yearOf(dateStr: string | null): string | null {
-  if (!dateStr) return null
-  const d = new Date(dateStr)
-  return Number.isNaN(d.getTime()) ? null : String(d.getFullYear())
 }
 
 function ShowDetailPage() {
@@ -504,7 +499,7 @@ function ShowDetailPage() {
 
               {detail && (
                 <div className="title-detail-meta">
-                  {yearOf(detail.releaseDate) && <span>{yearOf(detail.releaseDate)}</span>}
+                  {formatYear(detail.releaseDate) && <span>{formatYear(detail.releaseDate)}</span>}
                   {detail.status && <span>{detail.status}</span>}
                   {detail.voteAverage != null && detail.voteAverage > 0 && (
                     <span>★ {detail.voteAverage.toFixed(1)}</span>
