@@ -6,6 +6,8 @@ import { exchangeToken, registerUser } from '../services/api'
 
 type AuthMode = 'signin' | 'register'
 
+const GSI_LOAD_TIMEOUT_MS = 5000
+
 function SignInPage() {
   const { token, sessionExpired, handleCredential } = useAuth()
   const navigate = useNavigate()
@@ -27,6 +29,8 @@ function SignInPage() {
   // No form fields until asked for (#430): iOS AutoFill focuses one on launch, and the keyboard
   // then covers the Google button.
   const [showEmailForm, setShowEmailForm] = useState(false)
+  // Kept apart from `error`, which switching modes clears (#427).
+  const [googleUnavailable, setGoogleUnavailable] = useState(false)
 
   useEffect(() => {
     if (token) {
@@ -71,8 +75,22 @@ function SignInPage() {
       const script = document.querySelector<HTMLScriptElement>(
         'script[src*="accounts.google.com/gsi/client"]',
       )
-      script?.addEventListener('load', initGsi)
-      return () => script?.removeEventListener('load', initGsi)
+      // The timeout covers what `error` can't: a script that failed before this effect ran, or one
+      // that never settles. `load` stays attached after it, so a slow script still recovers (#427).
+      const showUnavailable = () => setGoogleUnavailable(true)
+      const timer = setTimeout(showUnavailable, GSI_LOAD_TIMEOUT_MS)
+      const handleLoad = () => {
+        clearTimeout(timer)
+        setGoogleUnavailable(false)
+        initGsi()
+      }
+      script?.addEventListener('load', handleLoad)
+      script?.addEventListener('error', showUnavailable)
+      return () => {
+        clearTimeout(timer)
+        script?.removeEventListener('load', handleLoad)
+        script?.removeEventListener('error', showUnavailable)
+      }
     }
   }, [token, handleCredential, navigate, from])
 
@@ -261,6 +279,11 @@ function SignInPage() {
         </div>
 
         <div ref={buttonRef} className="sign-in-button-wrap" />
+        {googleUnavailable && (
+          <p className="sign-in-google-unavailable" role="status">
+            Google sign-in is unavailable. Use email and password instead.
+          </p>
+        )}
       </div>
     </div>
   )
