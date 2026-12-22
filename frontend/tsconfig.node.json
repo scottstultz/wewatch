@@ -6,6 +6,7 @@
     "module": "esnext",
     "types": ["node"],
     "skipLibCheck": true,
+    "strict": true,
 
     /* Bundler mode */
     "moduleResolution": "bundler",
@@ -25,6 +26,7 @@
     "src/manifest.test.ts",
     "src/security-headers.test.ts",
     "src/nginx-serving.test.ts",
-    "src/docker-compose.test.ts"
+    "src/docker-compose.test.ts",
+    "src/tsconfig.test.ts"
   ]
 }
