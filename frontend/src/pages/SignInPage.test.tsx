@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SignInPage from './SignInPage'
 import { AuthProvider } from '../contexts/AuthContext'
@@ -145,6 +145,121 @@ describe('SignInPage', () => {
 
       expect(await screen.findByText('Your session expired. Please sign in again.')).toBeInTheDocument()
       expect(document.querySelector('input')).toBeNull()
+    })
+  })
+
+  // #427: a blocked or failed Google script used to leave an empty slot with no explanation.
+  describe('Google script unavailable (#427)', () => {
+    const MESSAGE = 'Google sign-in is unavailable. Use email and password instead.'
+    let script: HTMLScriptElement
+
+    // jsdom doesn't fetch external scripts, so the tag stays pending until a test fires an event.
+    beforeEach(() => {
+      vi.useFakeTimers()
+      delete (globalThis as { google?: unknown }).google
+      script = document.createElement('script')
+      script.src = 'https://accounts.google.com/gsi/client'
+      document.head.appendChild(script)
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+      script.remove()
+      delete (globalThis as { google?: unknown }).google
+    })
+
+    const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms))
+
+    it('shows the message when the script fails to load', () => {
+      renderPage()
+      expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument()
+
+      fireEvent.error(script)
+
+      expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+    })
+
+    // Also covers a script that failed before the page mounted: its error event is never seen.
+    it('shows the message when the script has not loaded after 5 seconds', () => {
+      renderPage()
+
+      advance(4999)
+      expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument()
+
+      advance(1)
+      expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+    })
+
+    it('shows the message when the script tag is missing', () => {
+      script.remove()
+      renderPage()
+
+      advance(5000)
+
+      expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+    })
+
+    it('replaces the message with the button when the script loads late', () => {
+      renderPage()
+      advance(5000)
+      expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+
+      const googleCallback = stubGoogleIdentityServices()
+      fireEvent.load(script)
+
+      expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument()
+      expect(googleCallback()).toBeTypeOf('function')
+    })
+
+    it('keeps email sign-in usable while the message shows', async () => {
+      mockExchangeToken.mockRejectedValue(withError('Token exchange failed: 401', 401))
+      renderPage()
+      fireEvent.error(script)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Create one' }))
+      expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+      fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'a@example.com' } })
+      fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'password1' } })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
+      })
+
+      expect(mockExchangeToken).toHaveBeenCalledWith(
+        'email',
+        JSON.stringify({ email: 'a@example.com', password: 'password1' }),
+      )
+      expect(screen.getByText('Invalid email or password.')).toBeInTheDocument()
+      expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+    })
+
+    it('shows no message when Google is already available', () => {
+      stubGoogleIdentityServices()
+      renderPage()
+
+      advance(5000)
+
+      expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument()
+    })
+
+    it('shows no message when the script loads in time', () => {
+      renderPage()
+      advance(1000)
+      stubGoogleIdentityServices()
+      fireEvent.load(script)
+
+      advance(5000)
+
+      expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument()
+    })
+
+    it('leaves no timer running after unmount', () => {
+      renderPage()
+
+      cleanup()
+
+      expect(vi.getTimerCount()).toBe(0)
     })
   })
 })
