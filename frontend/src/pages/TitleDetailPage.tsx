@@ -9,6 +9,7 @@ import TitleCard, { cardKey } from '../components/TitleCard'
 import WhereToWatch from '../components/WhereToWatch'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { formatRuntime } from '../utils/formatDuration'
+import { formatYear } from '../utils/formatYear'
 import type { TitleDetailResponse, TitleRating, TitleSearchResponse, TitleType, WatchStatus } from '../types/api'
 
 type AddState = 'idle' | 'loading' | 'error'
@@ -16,12 +17,6 @@ type AddState = 'idle' | 'loading' | 'error'
 function parseType(raw: string | undefined): TitleType | null {
   const upper = (raw ?? '').toUpperCase()
   return upper === 'MOVIE' || upper === 'TV' ? upper : null
-}
-
-function yearOf(dateStr: string | null): string | null {
-  if (!dateStr) return null
-  const d = new Date(dateStr)
-  return Number.isNaN(d.getTime()) ? null : String(d.getFullYear())
 }
 
 function TitleDetailPage() {
@@ -245,7 +240,7 @@ function TitleDetailPage() {
   const name = detail?.name ?? hint?.name ?? ''
   const posterUrl = detail?.posterUrl ?? hint?.posterUrl ?? null
   const displayType = detail?.type ?? hint?.type ?? type
-  const year = yearOf(detail?.releaseDate ?? hint?.releaseDate ?? null)
+  const year = formatYear(detail?.releaseDate ?? hint?.releaseDate ?? null)
   const runtime = formatRuntime(detail?.runtimeMinutes)
 
   function goBack() {
