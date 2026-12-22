@@ -94,11 +94,12 @@ public class WatchlistService {
 
 	@Transactional
 	public void delete(Long watchlistId, Long callerUserId) {
+		// Authorize before inspecting the type so non-owners can't learn that a watchlist is personal
+		requireOwner(watchlistId, callerUserId);
 		Watchlist watchlist = findById(watchlistId);
 		if (watchlist.getType() == WatchlistType.PERSONAL) {
 			throw new ForbiddenException("Personal watchlists cannot be deleted");
 		}
-		requireOwner(watchlistId, callerUserId);
 		// DB-level ON DELETE CASCADE handles watchlist_entries and watchlist_members
 		watchlistRepository.deleteById(watchlistId);
 	}
