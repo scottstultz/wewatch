@@ -8,7 +8,12 @@ interface JwtPayload {
 
 export function decodeToken(token: string): JwtPayload | null {
   try {
-    return JSON.parse(atob(token.split('.')[1])) as JwtPayload
+    // JWT segments are unpadded base64url, but atob only takes the standard
+    // alphabet, and yields bytes rather than UTF-8 text (#423).
+    const segment = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = segment.padEnd(Math.ceil(segment.length / 4) * 4, '=')
+    const bytes = Uint8Array.from(atob(padded), char => char.charCodeAt(0))
+    return JSON.parse(new TextDecoder().decode(bytes)) as JwtPayload
   } catch {
     return null
   }
