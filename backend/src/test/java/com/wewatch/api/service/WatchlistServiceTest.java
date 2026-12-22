@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -315,6 +316,72 @@ class WatchlistServiceTest {
 		assertThatThrownBy(() -> service.delete(1L, 10L))
 			.isInstanceOf(ForbiddenException.class)
 			.hasMessage("Personal watchlists cannot be deleted");
+	}
+
+	@Test
+	void deleteByNonMemberDoesNotRevealPersonalType() {
+		Watchlist watchlist = new Watchlist(1L, "Someone's List", WatchlistType.PERSONAL, Instant.now(), Instant.now());
+		WatchlistMemberId memberId = new WatchlistMemberId(1L, 10L);
+
+		when(watchlistRepository.findById(1L)).thenReturn(Optional.of(watchlist));
+		when(watchlistMemberRepository.findById(memberId)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.delete(1L, 10L))
+			.isInstanceOf(ForbiddenException.class)
+			.hasMessage("Not a member of this watchlist");
+		verify(watchlistRepository, never()).deleteById(any());
+	}
+
+	@Test
+	void deleteByNonOwnerDoesNotRevealPersonalType() {
+		Watchlist watchlist = new Watchlist(1L, "Someone's List", WatchlistType.PERSONAL, Instant.now(), Instant.now());
+		WatchlistMemberId memberId = new WatchlistMemberId(1L, 10L);
+
+		when(watchlistRepository.findById(1L)).thenReturn(Optional.of(watchlist));
+		when(watchlistMemberRepository.findById(memberId)).thenReturn(Optional.of(new WatchlistMember(memberId, MemberRole.EDITOR, Instant.now())));
+
+		assertThatThrownBy(() -> service.delete(1L, 10L))
+			.isInstanceOf(ForbiddenException.class)
+			.hasMessage("Owner role required");
+		verify(watchlistRepository, never()).deleteById(any());
+	}
+
+	@Test
+	void deleteByNonMemberOfSharedWatchlistThrowsForbidden() {
+		Watchlist watchlist = new Watchlist(1L, "Someone's List", WatchlistType.SHARED, Instant.now(), Instant.now());
+		WatchlistMemberId memberId = new WatchlistMemberId(1L, 10L);
+
+		when(watchlistRepository.findById(1L)).thenReturn(Optional.of(watchlist));
+		when(watchlistMemberRepository.findById(memberId)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.delete(1L, 10L))
+			.isInstanceOf(ForbiddenException.class)
+			.hasMessage("Not a member of this watchlist");
+		verify(watchlistRepository, never()).deleteById(any());
+	}
+
+	@Test
+	void deleteThrowsNotFoundWhenWatchlistMissing() {
+		when(watchlistRepository.findById(99L)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.delete(99L, 10L))
+			.isInstanceOf(NoSuchElementException.class)
+			.hasMessageContaining("99");
+		verify(watchlistRepository, never()).deleteById(any());
+	}
+
+	@Test
+	void deleteByOwnerDeletesSharedWatchlist() {
+		Watchlist watchlist = new Watchlist(1L, "Family List", WatchlistType.SHARED, Instant.now(), Instant.now());
+		WatchlistMemberId memberId = new WatchlistMemberId(1L, 10L);
+		WatchlistMember member = new WatchlistMember(memberId, MemberRole.OWNER, Instant.now());
+
+		when(watchlistRepository.findById(1L)).thenReturn(Optional.of(watchlist));
+		when(watchlistMemberRepository.findById(memberId)).thenReturn(Optional.of(member));
+
+		service.delete(1L, 10L);
+
+		verify(watchlistRepository).deleteById(1L);
 	}
 
 	// ─── addMember ────────────────────────────────────────────────────────────
