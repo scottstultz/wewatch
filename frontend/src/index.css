@@ -967,22 +967,6 @@ a {
   color: #94a3b8;
 }
 
-.title-status-badge-btn {
-  border: none;
-  font: inherit;
-  cursor: pointer;
-  transition: filter 0.15s;
-}
-
-.title-status-badge-btn:hover:not(:disabled) {
-  filter: brightness(1.25);
-}
-
-.title-status-badge-btn:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
 /* ── Library section tabs ─────────────────────────────────── */
 
 .library-tabs {
@@ -1277,6 +1261,18 @@ div.people-row-photo {
 .title-card-body > .discover-action-row,
 .title-card-body > .discover-status-picker {
   margin-top: auto;
+}
+
+/* Library's read-only badge (#442): hug the text instead of stretching */
+.title-card-body > .title-status-badge {
+  align-self: flex-start;
+}
+
+/* With no badge above it (Library's filtered tabs), the action row is what gets
+   pinned. Not both: two auto margins would split the free space. */
+.title-card-body > :not(.title-status-badge) + .title-action-row {
+  margin-top: auto;
+  padding-top: 6px;
 }
 
 /* ── Discover add row (Library) ───────────────────────────── */

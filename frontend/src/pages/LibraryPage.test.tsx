@@ -474,3 +474,58 @@ describe('LibraryPage provider-badge discoverability (#419)', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 })
+
+describe('LibraryPage card status (#442)', () => {
+  const STATUS_TEXT = /^(Want to Watch|Watching|Watched)$/
+  const entries = [
+    makeEntry(null, { id: 10, name: 'The Matrix', status: 'WATCHING' }),
+    makeEntry(null, { id: 11, name: 'Dune', status: 'WANT_TO_WATCH' }),
+    makeEntry(null, { id: 12, name: 'Severance', type: 'TV', status: 'WATCHED' }),
+  ]
+
+  // Scoped to the card: the tabs above the grid use the same words.
+  async function findCard(name: string) {
+    return within((await screen.findByText(name)).closest('article')!)
+  }
+
+  function renderTab(tab: string) {
+    mockApi.getWatchlistEntries.mockResolvedValue(entries)
+    render(
+      <MemoryRouter initialEntries={[`/library?status=${tab}`]}>
+        <WatchlistProvider>
+          <LibraryPage />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it.each([
+    ['WATCHING', 'The Matrix'],
+    ['WANT_TO_WATCH', 'Dune'],
+    ['WATCHED', 'Severance'],
+  ])('shows no status on cards in the %s tab', async (tab, name) => {
+    renderTab(tab)
+    const card = await findCard(name)
+
+    expect(card.queryByText(STATUS_TEXT)).not.toBeInTheDocument()
+    expect(card.queryByRole('button', { name: /^Status:/ })).not.toBeInTheDocument()
+  })
+
+  it('shows each status as a badge that is not a button in the All tab', async () => {
+    renderTab('ALL')
+
+    for (const [name, label] of [['The Matrix', 'Watching'], ['Dune', 'Want to Watch'], ['Severance', 'Watched']]) {
+      const card = await findCard(name)
+      expect(card.getByText(label).closest('button')).toBeNull()
+      expect(card.queryByRole('button', { name: /^Status:/ })).not.toBeInTheDocument()
+    }
+  })
+
+  it.each(['WATCHING', 'ALL'])('keeps Remove and the thumbs on cards in the %s tab', async tab => {
+    renderTab(tab)
+    const card = await findCard('The Matrix')
+
+    expect(card.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Thumbs up — more like this' })).toBeInTheDocument()
+  })
+})

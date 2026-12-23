@@ -25,6 +25,7 @@ const mockApi = {
   getRecommendations: vi.fn(),
   findOrCreateTitle: vi.fn(),
   addToWatchlist: vi.fn(),
+  updateWatchlistEntry: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -226,5 +227,101 @@ describe('ShowDetailPage January 1 release (#437)', () => {
 
     // The heading can paint from the entry before the detail call lands.
     expect(await screen.findByText('2011')).toBeInTheDocument()
+  })
+})
+
+describe('ShowDetailPage status control (#442)', () => {
+  const chip = (label: string) => screen.queryByRole('button', { name: `Status: ${label}. Tap to change.` })
+  const findChip = (label: string) => screen.findByRole('button', { name: `Status: ${label}. Tap to change.` })
+  const ERROR = 'Failed to update status. Try again.'
+
+  async function pick(from: string, to: string) {
+    fireEvent.click(await findChip(from))
+    fireEvent.click(screen.getByRole('button', { name: to }))
+  }
+
+  beforeEach(() => {
+    mockApi.updateWatchlistEntry.mockImplementation(
+      async (_wl: number, _id: number, status: WatchlistEntryResponse['status']) => ({ ...entry, status }),
+    )
+  })
+
+  it('shows the current status and opens the picker', async () => {
+    renderPage()
+
+    fireEvent.click(await findChip('Watching'))
+
+    expect(screen.getByRole('button', { name: '✓ Watching' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Want to Watch' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Watched' })).toBeInTheDocument()
+  })
+
+  it('updates at once and stays disabled until the change is saved', async () => {
+    let save!: () => void
+    mockApi.updateWatchlistEntry.mockReturnValue(
+      new Promise(resolve => { save = () => resolve({ ...entry, status: 'WATCHED' }) }),
+    )
+    renderPage()
+
+    await pick('Watching', 'Watched')
+
+    expect(chip('Watched')).toBeDisabled()
+    expect(mockApi.updateWatchlistEntry).toHaveBeenCalledWith(1, 10, 'WATCHED')
+
+    save()
+    await waitFor(() => expect(chip('Watched')).toBeEnabled())
+  })
+
+  it('sends nothing when the current status is picked again', async () => {
+    renderPage()
+
+    await pick('Watching', '✓ Watching')
+
+    expect(chip('Watching')).toBeEnabled()
+    expect(mockApi.updateWatchlistEntry).not.toHaveBeenCalled()
+  })
+
+  it('reverts and shows an error when the change fails, then clears it on the next try', async () => {
+    mockApi.updateWatchlistEntry.mockRejectedValueOnce(new Error('network down'))
+    renderPage()
+
+    await pick('Watching', 'Watched')
+
+    expect(await screen.findByText(ERROR)).toBeInTheDocument()
+    expect(chip('Watching')).toBeEnabled()
+
+    await pick('Watching', 'Watched')
+
+    expect(screen.queryByText(ERROR)).not.toBeInTheDocument()
+    await waitFor(() => expect(chip('Watched')).toBeEnabled())
+  })
+
+  it('shows a viewer the status without a button', async () => {
+    mockApi.getWatchlists.mockResolvedValue([
+      { ...watchlist, type: 'SHARED', members: [{ ...watchlist.members[0], role: 'VIEWER' }] },
+    ])
+    renderPage()
+
+    expect(await screen.findByText('Watching')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Status:/ })).not.toBeInTheDocument()
+  })
+
+  // Three loading effects depend on `entry`; writing the new status into it
+  // would refetch all of them and send the season selector back to its default.
+  it('keeps the selected season and reloads nothing after a change', async () => {
+    mockApi.getSeasons.mockResolvedValue([1, 2].map(n => ({
+      seasonNumber: n, name: `Season ${n}`, episodeCount: 10, posterUrl: null, airDate: null,
+    })))
+    renderPage()
+    const select = await screen.findByRole('combobox', { name: 'Select season' })
+    fireEvent.change(select, { target: { value: '2' } })
+    await waitFor(() => expect(mockApi.getSeasonDetail).toHaveBeenCalledWith(7, 2))
+
+    await pick('Watching', 'Watched')
+    await waitFor(() => expect(chip('Watched')).toBeEnabled())
+
+    expect(screen.getByRole('combobox', { name: 'Select season' })).toHaveValue('2')
+    expect(mockApi.getSeasons).toHaveBeenCalledTimes(1)
+    expect(mockApi.getTitleDetail).toHaveBeenCalledTimes(1)
   })
 })
