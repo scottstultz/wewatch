@@ -37,7 +37,13 @@ function TitleDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [addState, setAddState] = useState<AddState>('idle')
   const [entry, setEntry] = useState<{ id: number; status: WatchStatus } | null>(null)
-  const [entryLoaded, setEntryLoaded] = useState(false)
+  // Which list + title the last finished lookup answered for (#441). A plain
+  // "loaded" flag would still be true for one render after a switch, showing the
+  // previous list's answer until the effect below reset it.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const lookupKey = `${selectedWatchlistId}/${source}/${externalId}`
+  // With no list selected the lookup never runs, so it must not count as pending.
+  const lookupPending = watchlistsLoading || (selectedWatchlistId !== null && loadedFor !== lookupKey)
   const [picking, setPicking] = useState(false)
   // Thumbs rating (#273): titleId is null until a titles row exists — the
   // first rate resolves one on demand
@@ -111,7 +117,10 @@ function TitleDetailPage() {
     if (!selectedWatchlistId) { setSeeded(true); return }
     let cancelled = false
     setEntry(null)
-    setEntryLoaded(false)
+    // Not redundant with the key: leaving and returning mid-lookup (open a "More
+    // Like This" title, then Back) would otherwise match the old key while
+    // `entry` is already cleared (#441).
+    setLoadedFor(null)
     setPicking(false)
 
     api.getWatchlistEntries(selectedWatchlistId)
@@ -137,10 +146,10 @@ function TitleDetailPage() {
         })
       })
       .catch(() => { /* treat as not added */ })
-      .finally(() => { if (!cancelled) { setEntryLoaded(true); setSeeded(true) } })
+      .finally(() => { if (!cancelled) { setLoadedFor(lookupKey); setSeeded(true) } })
 
     return () => { cancelled = true }
-  }, [api, selectedWatchlistId, source, externalId, watchlistsLoading, setCardStatus, setEntryIds])
+  }, [api, selectedWatchlistId, source, externalId, lookupKey, watchlistsLoading, setCardStatus, setEntryIds])
 
   // Lazy fetch (#358): only once the user opens the tab (recsRequested), and only
   // once per mount — the result is held in state so toggling doesn't refetch.
@@ -323,7 +332,11 @@ function TitleDetailPage() {
 
             {detail && <ThumbsRating rating={myRating} onRate={handleRate} />}
 
-              {entry ? (
+              {lookupPending ? (
+                <div className="discover-action-row" role="status" aria-label="Checking watchlist">
+                  <span className="title-detail-status-placeholder" />
+                </div>
+              ) : entry ? (
                 picking ? (
                   <StatusPicker current={entry.status} onSelect={handleChangeStatus} />
                 ) : (
@@ -343,7 +356,7 @@ function TitleDetailPage() {
                   <span className="discover-picker-label">Add to watchlist as:</span>
                   <StatusPicker
                     current={null}
-                    disabled={addState === 'loading' || !selectedWatchlistId || !entryLoaded}
+                    disabled={addState === 'loading' || !selectedWatchlistId}
                     onSelect={handleAdd}
                   />
                   {addState === 'error' && (
@@ -352,7 +365,7 @@ function TitleDetailPage() {
                 </div>
               )}
 
-              {watchlists.length > 1 && !entry && (
+              {watchlists.length > 1 && !lookupPending && !entry && (
                 <div className="discover-watchlist-picker">
                   <span className="discover-picker-label">Adding to:</span>
                   <select
