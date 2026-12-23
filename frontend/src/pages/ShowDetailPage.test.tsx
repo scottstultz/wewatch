@@ -325,3 +325,23 @@ describe('ShowDetailPage status control (#442)', () => {
     expect(mockApi.getTitleDetail).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('ShowDetailPage dismissing the status options (#445)', () => {
+  const findChip = () => screen.findByRole('button', { name: 'Status: Watching. Tap to change.' })
+  const option = () => screen.queryByRole('button', { name: 'Want to Watch' })
+
+  it.each([
+    ['tapping outside', () => fireEvent.click(screen.getByTestId('status-picker-backdrop'))],
+    ['pressing Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+  ])('collapses to the unchanged status on %s', async (_how, dismiss) => {
+    renderPage()
+    fireEvent.click(await findChip())
+    expect(option()).toBeInTheDocument()
+
+    dismiss()
+
+    expect(await findChip()).toBeEnabled()
+    expect(option()).not.toBeInTheDocument()
+    expect(mockApi.updateWatchlistEntry).not.toHaveBeenCalled()
+  })
+})

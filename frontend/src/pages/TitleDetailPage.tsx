@@ -338,7 +338,11 @@ function TitleDetailPage() {
                 </div>
               ) : entry ? (
                 picking ? (
-                  <StatusPicker current={entry.status} onSelect={handleChangeStatus} />
+                  <StatusPicker
+                    current={entry.status}
+                    onSelect={handleChangeStatus}
+                    onDismiss={() => setPicking(false)}
+                  />
                 ) : (
                   <div className="discover-action-row">
                     <button

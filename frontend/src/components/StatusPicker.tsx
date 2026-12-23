@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import type { WatchStatus } from '../types/api'
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -22,11 +23,37 @@ interface StatusPickerProps {
   onSelect: (status: WatchStatus) => void
   /** When provided, renders a destructive Remove option below the statuses. */
   onRemove?: () => void
+  /** When provided, a tap outside the options or Escape closes them (#445). */
+  onDismiss?: () => void
 }
 
-function StatusPicker({ current, disabled, onSelect, onRemove }: StatusPickerProps) {
+function StatusPicker({ current, disabled, onSelect, onRemove, onDismiss }: StatusPickerProps) {
+  useEffect(() => {
+    if (!onDismiss) return
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onDismiss?.()
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [onDismiss])
+
   return (
-    <div className="discover-status-picker" onClick={(e) => e.stopPropagation()}>
+    <div
+      className={`discover-status-picker${onDismiss ? ' discover-status-picker-dismissible' : ''}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* A backdrop rather than a document mousedown listener: collapsing moves the
+          content below, so the same tap could otherwise land on the wrong control. */}
+      {onDismiss && (
+        <div
+          className="discover-status-backdrop"
+          data-testid="status-picker-backdrop"
+          aria-hidden="true"
+          onClick={onDismiss}
+        />
+      )}
       {STATUSES.map(status => (
         <button
           key={status}
