@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import PersonPage from './PersonPage'
@@ -339,5 +339,18 @@ describe('PersonPage filmography order (#402)', () => {
     const byNewest = gridOrder()
 
     expect([...byNewest].sort()).toEqual([...byPopularity].sort())
+  })
+})
+
+describe('PersonPage January 1 birthday (#437)', () => {
+  // Any zone west of UTC shows the bug; without it this passes on a UTC machine.
+  beforeEach(() => vi.stubEnv('TZ', 'America/Denver'))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('renders the birth year in the birthday', async () => {
+    mockApi.getPerson.mockResolvedValue({ ...keanu, birthday: '1964-01-01' })
+    await renderLoaded()
+
+    expect(screen.getByText('Born 1964')).toBeInTheDocument()
   })
 })
