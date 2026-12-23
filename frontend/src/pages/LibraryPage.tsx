@@ -8,7 +8,8 @@ import GenreFilter from '../components/GenreFilter'
 import JustWatchAttribution from '../components/JustWatchAttribution'
 import ListManageModal from '../components/ListManageModal'
 import RollTheDiceModal, { MIN_PICKS } from '../components/RollTheDiceModal'
-import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
+import StatusBadge from '../components/StatusBadge'
+import { STATUS_LABELS } from '../components/StatusPicker'
 import ThumbsRating from '../components/ThumbsRating'
 import { formatUpcomingDate } from '../utils/episodeLabels'
 import { mergeGenreCatalog, presentGenres } from '../utils/genreCatalog'
@@ -20,14 +21,6 @@ const STATUS_TABS: { value: WatchStatus | 'ALL'; label: string }[] = [
   { value: 'WATCHING', label: 'Watching' },
   { value: 'WATCHED', label: 'Watched' },
 ]
-
-function statusBadgeClass(status: WatchStatus) {
-  if (status === 'WATCHING') return 'title-status-badge title-status-badge-watching title-status-badge-btn'
-  if (status === 'WATCHED') return 'title-status-badge title-status-badge-watched title-status-badge-btn'
-  return 'title-status-badge title-status-badge-btn'
-}
-
-type EntryAction = 'updating' | 'removing'
 
 function isFutureDate(dateStr: string | null): boolean {
   if (!dateStr) return false
@@ -74,8 +67,7 @@ function LibraryPage() {
   const VALID_STATUSES: (WatchStatus | 'ALL')[] = ['ALL', 'WANT_TO_WATCH', 'WATCHING', 'WATCHED']
   const paramStatus = searchParams.get('status') as WatchStatus | 'ALL' | null
   const activeTab: WatchStatus | 'ALL' = paramStatus && VALID_STATUSES.includes(paramStatus) ? paramStatus : 'WATCHING'
-  const [entryActions, setEntryActions] = useState<Record<number, EntryAction>>({})
-  const [pickingEntry, setPickingEntry] = useState<number | null>(null)
+  const [removingIds, setRemovingIds] = useState<Set<number>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
   const [genreCatalog, setGenreCatalog] = useState<GenreCatalog | null>(null)
   // id -> provider lookup for availability badges (#392), mirroring DiscoverPage's own
@@ -163,29 +155,6 @@ function LibraryPage() {
     setSearchQuery('')
   }, [selectedWatchlistId])
 
-  async function handleUpdateStatus(entry: WatchlistEntryResponse, newStatus: WatchStatus) {
-    if (!selectedWatchlistId) return
-    const previousStatus = entry.status
-    setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, status: newStatus } : e))
-    setEntryActions(prev => ({ ...prev, [entry.id]: 'updating' }))
-    try {
-      const updated = await api.updateWatchlistEntry(selectedWatchlistId, entry.id, newStatus)
-      setEntries(prev => prev.map(e => e.id === updated.id ? updated : e))
-    } catch {
-      setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, status: previousStatus } : e))
-      setError('Failed to update status. Please try again.')
-    } finally {
-      setEntryActions(prev => { const next = { ...prev }; delete next[entry.id]; return next })
-    }
-  }
-
-  function handleStatusOptionClick(entry: WatchlistEntryResponse, newStatus: WatchStatus) {
-    setPickingEntry(null)
-    if (newStatus !== entry.status) {
-      handleUpdateStatus(entry, newStatus)
-    }
-  }
-
   // Ratings are personal and optimistic (#273): flip the thumb immediately,
   // revert on failure. No role gating — viewers can rate too.
   async function handleRate(entry: WatchlistEntryResponse, rating: TitleRating | null) {
@@ -201,12 +170,12 @@ function LibraryPage() {
 
   async function handleRemove(entry: WatchlistEntryResponse) {
     if (!selectedWatchlistId) return
-    setEntryActions(prev => ({ ...prev, [entry.id]: 'removing' }))
+    setRemovingIds(prev => new Set(prev).add(entry.id))
     try {
       await api.removeFromWatchlist(selectedWatchlistId, entry.id)
       setEntries(prev => prev.filter(e => e.id !== entry.id))
     } catch {
-      setEntryActions(prev => { const next = { ...prev }; delete next[entry.id]; return next })
+      setRemovingIds(prev => { const next = new Set(prev); next.delete(entry.id); return next })
     }
   }
 
@@ -439,7 +408,7 @@ function LibraryPage() {
         {visible.length > 0 && (
           <div className="title-grid">
             {visible.map(entry => {
-              const action = entryActions[entry.id]
+              const removing = removingIds.has(entry.id)
               const isTv = entry.type === 'TV'
               const clickable = entry.type === 'TV' || entry.type === 'MOVIE'
               // Availability badges (#392), capped at 3 like Discover's TitleCard
@@ -494,21 +463,8 @@ function LibraryPage() {
                         )}
                       </>
                     )}
-                    {pickingEntry === entry.id ? (
-                      <StatusPicker
-                        current={entry.status}
-                        onSelect={s => handleStatusOptionClick(entry, s)}
-                      />
-                    ) : (
-                      <button
-                        className={statusBadgeClass(entry.status)}
-                        disabled={!!action}
-                        onClick={() => setPickingEntry(entry.id)}
-                        aria-label={`Status: ${STATUS_LABELS[entry.status]}. Tap to change.`}
-                      >
-                        {action === 'updating' ? '…' : STATUS_LABELS[entry.status]}
-                      </button>
-                    )}
+                    {/* Only All mixes statuses; elsewhere the tab already says it (#442) */}
+                    {activeTab === 'ALL' && <StatusBadge status={entry.status} />}
                     <div className="title-action-row">
                       <ThumbsRating
                         rating={entry.myRating}
@@ -516,10 +472,10 @@ function LibraryPage() {
                       />
                       <button
                         className="title-action-btn title-action-btn-danger"
-                        disabled={!!action}
+                        disabled={removing}
                         onClick={() => handleRemove(entry)}
                       >
-                        {action === 'removing' ? '…' : 'Remove'}
+                        {removing ? '…' : 'Remove'}
                       </button>
                     </div>
                   </div>

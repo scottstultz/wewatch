@@ -3,6 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApi, useAuth } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import OverviewCastPanel from '../components/OverviewCastPanel'
+import StatusBadge from '../components/StatusBadge'
+import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
 import ThumbsRating from '../components/ThumbsRating'
 import TitleCard, { cardKey } from '../components/TitleCard'
 import WhereToWatch from '../components/WhereToWatch'
@@ -16,6 +18,7 @@ import type {
   TitleRating,
   TitleSearchResponse,
   WatchlistEntryResponse,
+  WatchStatus,
 } from '../types/api'
 
 function progressKey(season: number, episode: number) {
@@ -57,6 +60,13 @@ function ShowDetailPage() {
   // ── State ──────────────────────────────────────────────────
 
   const [entry, setEntry] = useState<WatchlistEntryResponse | null>(null)
+  // Kept apart from `entry` (#442): the detail, season and episode effects all
+  // depend on `entry`, so writing a new status into it would refetch everything
+  // and reset the selected season.
+  const [status, setStatus] = useState<WatchStatus | null>(null)
+  const [pickingStatus, setPickingStatus] = useState(false)
+  const [isSavingStatus, setIsSavingStatus] = useState(false)
+  const [statusError, setStatusError] = useState<string | null>(null)
   const [detail, setDetail] = useState<TitleDetailResponse | null>(null)
   const [seasons, setSeasons] = useState<SeasonSummary[]>([])
   const [activeSeason, setActiveSeason] = useState<number | null>(null)
@@ -137,6 +147,7 @@ function ShowDetailPage() {
           return
         }
         setEntry(found)
+        setStatus(found.status)
         setIsLoadingEntry(false)
       })
       .catch(() => {
@@ -418,6 +429,28 @@ function ShowDetailPage() {
     }
   }
 
+  // ── Status (#442) ──────────────────────────────────────────
+  // Optimistic with revert. The chip is disabled while saving, so a slow
+  // failure can't revert over a newer choice.
+
+  async function handleChangeStatus(newStatus: WatchStatus) {
+    if (!watchlistId || !entry) return
+    setPickingStatus(false)
+    if (newStatus === status) return
+    const previous = status
+    setStatus(newStatus)
+    setStatusError(null)
+    setIsSavingStatus(true)
+    try {
+      await api.updateWatchlistEntry(watchlistId, entry.id, newStatus)
+    } catch {
+      setStatus(previous)
+      setStatusError('Failed to update status. Try again.')
+    } finally {
+      setIsSavingStatus(false)
+    }
+  }
+
   // ── Bulk mark season ───────────────────────────────────────
 
   async function handleBulkMark(watched: boolean) {
@@ -527,6 +560,31 @@ function ShowDetailPage() {
               )}
 
               <ThumbsRating rating={entry.myRating} onRate={handleRate} />
+
+              {status && (
+                canEdit && pickingStatus ? (
+                  <StatusPicker current={status} onSelect={handleChangeStatus} />
+                ) : (
+                  <div className="discover-action-row">
+                    {canEdit ? (
+                      <button
+                        className="discover-added-chip"
+                        disabled={isSavingStatus}
+                        onClick={() => setPickingStatus(true)}
+                        aria-label={`Status: ${STATUS_LABELS[status]}. Tap to change.`}
+                      >
+                        <span className="discover-round-btn discover-round-btn-added" aria-hidden="true">✓</span>
+                        <span className="discover-added-label">{STATUS_LABELS[status]}</span>
+                      </button>
+                    ) : (
+                      <StatusBadge status={status} />
+                    )}
+                  </div>
+                )
+              )}
+              {statusError && (
+                <p className="discover-added-label discover-error-label" role="alert">{statusError}</p>
+              )}
 
               {!isLoadingSeasons && totalEpisodes > 0 && (
                 <div className="show-detail-progress-section">
