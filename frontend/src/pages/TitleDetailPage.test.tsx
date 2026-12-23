@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import TitleDetailPage from './TitleDetailPage'
@@ -245,5 +245,19 @@ describe('TitleDetailPage trailer link (#340)', () => {
     expect(await screen.findByRole('heading', { name: 'The Matrix' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /watch trailer/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/watch trailer/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('TitleDetailPage January 1 release (#437)', () => {
+  // Any zone west of UTC shows the bug; without it this passes on a UTC machine.
+  beforeEach(() => vi.stubEnv('TZ', 'America/Denver'))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('renders the year in the release date', async () => {
+    mockApi.getTitleDetail.mockResolvedValue(makeDetail({ releaseDate: '2011-01-01' }))
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'The Matrix' })
+    expect(screen.getByText('2011')).toBeInTheDocument()
   })
 })

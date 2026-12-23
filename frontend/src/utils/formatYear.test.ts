@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { formatYear } from './formatYear'
 
 describe('formatYear (#425)', () => {
@@ -16,5 +16,24 @@ describe('formatYear (#425)', () => {
 
   it('returns null for an unparseable date', () => {
     expect(formatYear('not-a-date')).toBeNull()
+  })
+})
+
+describe('formatYear on January 1 (#437)', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('returns the year in the string west of UTC', () => {
+    vi.stubEnv('TZ', 'America/Denver')
+    // Proves the zone switch took effect; on UTC this test would pass with the bug.
+    expect(new Date('2011-01-01').getTimezoneOffset()).toBeGreaterThan(0)
+
+    expect(formatYear('2011-01-01')).toBe('2011')
+  })
+
+  it('returns the year in the string east of UTC', () => {
+    vi.stubEnv('TZ', 'Asia/Tokyo')
+    expect(new Date('2011-01-01').getTimezoneOffset()).toBeLessThan(0)
+
+    expect(formatYear('2011-01-01')).toBe('2011')
   })
 })

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import ShowDetailPage from './ShowDetailPage'
@@ -212,5 +212,19 @@ describe('ShowDetailPage "More Like This" (#363)', () => {
     await waitFor(() => expect(mockApi.findOrCreateTitle).toHaveBeenCalledWith(houseOfDragon))
     expect(mockApi.addToWatchlist).toHaveBeenCalledWith(1, 42, 'WANT_TO_WATCH')
     await screen.findByRole('button', { name: /^Status: Want to Watch/ })
+  })
+})
+
+describe('ShowDetailPage January 1 release (#437)', () => {
+  // Any zone west of UTC shows the bug; without it this passes on a UTC machine.
+  beforeEach(() => vi.stubEnv('TZ', 'America/Denver'))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('renders the year in the release date', async () => {
+    mockApi.getTitleDetail.mockResolvedValue({ ...detail, releaseDate: '2011-01-01' })
+    renderPage()
+
+    // The heading can paint from the entry before the detail call lands.
+    expect(await screen.findByText('2011')).toBeInTheDocument()
   })
 })

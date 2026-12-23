@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import TitleCard from './TitleCard'
 
@@ -43,5 +43,17 @@ describe('TitleCard release year (#425)', () => {
     const { container } = renderCard(null)
 
     expect(container.querySelector('.title-year')).toBeNull()
+  })
+})
+
+describe('TitleCard January 1 release (#437)', () => {
+  // Any zone west of UTC shows the bug; without it this passes on a UTC machine.
+  beforeEach(() => vi.stubEnv('TZ', 'America/Denver'))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('renders the year in the release date', () => {
+    const { container } = renderCard('2011-01-01')
+
+    expect(container.querySelector('.title-year')).toHaveTextContent(/^2011$/)
   })
 })
