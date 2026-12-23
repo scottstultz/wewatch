@@ -563,7 +563,11 @@ function ShowDetailPage() {
 
               {status && (
                 canEdit && pickingStatus ? (
-                  <StatusPicker current={status} onSelect={handleChangeStatus} />
+                  <StatusPicker
+                    current={status}
+                    onSelect={handleChangeStatus}
+                    onDismiss={() => setPickingStatus(false)}
+                  />
                 ) : (
                   <div className="discover-action-row">
                     {canEdit ? (

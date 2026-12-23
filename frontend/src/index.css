@@ -1476,6 +1476,21 @@ div.people-row-photo {
   margin-top: 6px;
 }
 
+/* Tap-outside dismissal (#445). Stays below the sticky header and bottom nav
+   (z-index 10) so the open options don't scroll over them. */
+.discover-status-picker-dismissible {
+  position: relative;
+  z-index: 9;
+}
+
+/* Behind the options within the picker's own stacking context */
+.discover-status-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .discover-status-option {
   padding: 5px 8px;
   border-radius: 6px;

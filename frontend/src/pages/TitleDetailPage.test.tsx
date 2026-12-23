@@ -16,6 +16,7 @@ const mockApi = {
   getRecommendations: vi.fn(),
   findOrCreateTitle: vi.fn(),
   addToWatchlist: vi.fn(),
+  updateWatchlistEntry: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -31,6 +32,27 @@ const watchlist: WatchlistResponse = {
   updatedAt: '2026-01-01T00:00:00Z',
   members: [],
   isDefault: true,
+}
+
+const matrixEntry: WatchlistEntryResponse = {
+  id: 9,
+  watchlistId: 1,
+  addedByUserId: null,
+  titleId: 42,
+  externalId: '603',
+  externalSource: 'tmdb',
+  name: 'The Matrix',
+  type: 'MOVIE',
+  posterUrl: null,
+  status: 'WATCHED',
+  addedAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  startedAt: null,
+  completedAt: null,
+  episodeProgress: null,
+  myRating: null,
+  genreIds: [],
+  providerIds: [],
 }
 
 function makeDetail(overrides: Partial<TitleDetailResponse> = {}): TitleDetailResponse {
@@ -267,27 +289,6 @@ describe('TitleDetailPage January 1 release (#437)', () => {
 describe('TitleDetailPage watchlist lookup placeholder (#441)', () => {
   const secondList: WatchlistResponse = { ...watchlist, id: 2, name: 'Family', type: 'SHARED', isDefault: false }
 
-  const matrixEntry: WatchlistEntryResponse = {
-    id: 9,
-    watchlistId: 1,
-    addedByUserId: null,
-    titleId: 42,
-    externalId: '603',
-    externalSource: 'tmdb',
-    name: 'The Matrix',
-    type: 'MOVIE',
-    posterUrl: null,
-    status: 'WATCHED',
-    addedAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-    startedAt: null,
-    completedAt: null,
-    episodeProgress: null,
-    myRating: null,
-    genreIds: [],
-    providerIds: [],
-  }
-
   const never = () => new Promise<never>(() => {})
   const placeholder = () => screen.queryByRole('status', { name: 'Checking watchlist' })
   const addButton = () => screen.queryByRole('button', { name: 'Want to Watch' })
@@ -408,5 +409,36 @@ describe('TitleDetailPage watchlist lookup placeholder (#441)', () => {
 
     await waitFor(() => expect(addButton()).toBeEnabled())
     expect(placeholder()).not.toBeInTheDocument()
+  })
+})
+
+describe('TitleDetailPage dismissing the status options (#445)', () => {
+  const findChip = () => screen.findByRole('button', { name: /^Status: Watched/ })
+  const option = () => screen.queryByRole('button', { name: 'Want to Watch' })
+
+  it.each([
+    ['tapping outside', () => fireEvent.click(screen.getByTestId('status-picker-backdrop'))],
+    ['pressing Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+  ])('collapses to the unchanged status on %s', async (_how, dismiss) => {
+    mockApi.getWatchlistEntries.mockResolvedValue([matrixEntry])
+    renderPage()
+    fireEvent.click(await findChip())
+    expect(option()).toBeInTheDocument()
+
+    dismiss()
+
+    expect(await findChip()).toBeInTheDocument()
+    expect(option()).not.toBeInTheDocument()
+    expect(mockApi.updateWatchlistEntry).not.toHaveBeenCalled()
+  })
+
+  it('keeps the add options open for a title not on the list', async () => {
+    renderPage()
+    await waitFor(() => expect(option()).toBeEnabled())
+
+    expect(screen.queryByTestId('status-picker-backdrop')).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(option()).toBeInTheDocument()
   })
 })
