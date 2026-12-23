@@ -2825,6 +2825,15 @@ div.people-row-photo {
   cursor: default;
 }
 
+/* Holds the status pill's space while the watchlist lookup runs (#441): same
+   height as .discover-round-btn, so the pill lands without shifting the page */
+.title-detail-status-placeholder {
+  width: 140px;
+  height: 36px;
+  border-radius: 18px;
+  background: rgba(148, 163, 184, 0.12);
+}
+
 .title-detail-add {
   display: grid;
   gap: 6px;

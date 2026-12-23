@@ -1,8 +1,9 @@
+import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import TitleDetailPage from './TitleDetailPage'
-import { WatchlistProvider } from '../contexts/WatchlistContext'
+import { useWatchlists, WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
 import type { TitleDetailResponse, TitleSearchResponse, WatchlistEntryResponse, WatchlistResponse } from '../types/api'
 
@@ -87,6 +88,7 @@ const revolutions = makeRec('605', 'The Matrix Revolutions')
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   mockApi.getTitleDetail.mockResolvedValue(makeDetail())
   mockApi.getWatchlists.mockResolvedValue([watchlist])
   mockApi.getWatchlistEntries.mockResolvedValue([])
@@ -259,5 +261,152 @@ describe('TitleDetailPage January 1 release (#437)', () => {
 
     await screen.findByRole('heading', { name: 'The Matrix' })
     expect(screen.getByText('2011')).toBeInTheDocument()
+  })
+})
+
+describe('TitleDetailPage watchlist lookup placeholder (#441)', () => {
+  const secondList: WatchlistResponse = { ...watchlist, id: 2, name: 'Family', type: 'SHARED', isDefault: false }
+
+  const matrixEntry: WatchlistEntryResponse = {
+    id: 9,
+    watchlistId: 1,
+    addedByUserId: null,
+    titleId: 42,
+    externalId: '603',
+    externalSource: 'tmdb',
+    name: 'The Matrix',
+    type: 'MOVIE',
+    posterUrl: null,
+    status: 'WATCHED',
+    addedAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    startedAt: null,
+    completedAt: null,
+    episodeProgress: null,
+    myRating: null,
+    genreIds: [],
+    providerIds: [],
+  }
+
+  const never = () => new Promise<never>(() => {})
+  const placeholder = () => screen.queryByRole('status', { name: 'Checking watchlist' })
+  const addButton = () => screen.queryByRole('button', { name: 'Want to Watch' })
+
+  function expectOnlyPlaceholder() {
+    expect(placeholder()).toBeInTheDocument()
+    expect(screen.queryByText('Add to watchlist as:')).not.toBeInTheDocument()
+    expect(addButton()).not.toBeInTheDocument()
+    expect(screen.queryByText('Adding to:')).not.toBeInTheDocument()
+  }
+
+  // Switches lists from outside the page, because the page's own selector is
+  // hidden mid-lookup.
+  // onSwitch runs in the same commit as the new selection, before the page's own
+  // effects can react to it. (<Profiler> misses that commit: React doesn't
+  // report one caused only by a context change below it.)
+  function ListSwitcher({ onSwitch }: { onSwitch?: () => void }) {
+    const { selectWatchlist, selectedWatchlistId } = useWatchlists()
+    useLayoutEffect(() => { onSwitch?.() }, [onSwitch, selectedWatchlistId])
+    return (
+      <>
+        <button onClick={() => selectWatchlist(1)}>Go to list 1</button>
+        <button onClick={() => selectWatchlist(2)}>Go to list 2</button>
+      </>
+    )
+  }
+
+  function renderWithSwitcher(onSwitch?: () => void) {
+    return render(
+      <MemoryRouter initialEntries={['/title/movie/tmdb/603']}>
+        <WatchlistProvider>
+          <ListSwitcher onSwitch={onSwitch} />
+          <Routes>
+            <Route path="/title/:type/:source/:externalId" element={<TitleDetailPage />} />
+          </Routes>
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  beforeEach(() => {
+    mockApi.getWatchlists.mockResolvedValue([watchlist, secondList])
+  })
+
+  it('shows only the placeholder while the entries lookup is running', async () => {
+    mockApi.getWatchlistEntries.mockImplementation(never)
+    renderPage()
+    await screen.findByRole('heading', { name: 'The Matrix' })
+    await waitFor(() => expect(mockApi.getWatchlistEntries).toHaveBeenCalled())
+
+    expectOnlyPlaceholder()
+  })
+
+  it('shows only the placeholder while the watchlists themselves are loading', async () => {
+    mockApi.getWatchlists.mockImplementation(never)
+    renderPage()
+    await screen.findByRole('heading', { name: 'The Matrix' })
+
+    expectOnlyPlaceholder()
+  })
+
+  it('never renders the add buttons after a switch, not even for one commit', async () => {
+    mockApi.getWatchlistEntries.mockImplementation((id: number) => (id === 1 ? Promise.resolve([]) : never()))
+    const addShownAtSwitch: boolean[] = []
+    renderWithSwitcher(() => { addShownAtSwitch.push(addButton() !== null) })
+    await waitFor(() => expect(addButton()).toBeEnabled())
+    addShownAtSwitch.length = 0
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to list 2' }))
+
+    expectOnlyPlaceholder()
+    expect(addShownAtSwitch).toEqual([false])
+  })
+
+  it('does not reuse the earlier answer when switching away and back mid-lookup', async () => {
+    mockApi.getWatchlistEntries.mockImplementation(never)
+    mockApi.getWatchlistEntries.mockResolvedValueOnce([matrixEntry])
+    renderWithSwitcher()
+    await screen.findByRole('button', { name: /^Status: Watched/ })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to list 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Go to list 1' }))
+
+    expect(mockApi.getWatchlistEntries).toHaveBeenCalledTimes(3)
+    expectOnlyPlaceholder()
+  })
+
+  it('settles on the status pill for a title on the list', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([matrixEntry])
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: /^Status: Watched/ })).toBeInTheDocument()
+    expect(placeholder()).not.toBeInTheDocument()
+    expect(addButton()).not.toBeInTheDocument()
+  })
+
+  it('settles on the add buttons and list selector for a title not on the list', async () => {
+    renderPage()
+
+    await waitFor(() => expect(addButton()).toBeEnabled())
+    expect(screen.getByText('Adding to:')).toBeInTheDocument()
+    expect(placeholder()).not.toBeInTheDocument()
+  })
+
+  it('does not leave the placeholder up for a user with no watchlist', async () => {
+    mockApi.getWatchlists.mockResolvedValue([])
+    renderPage()
+    await screen.findByRole('heading', { name: 'The Matrix' })
+
+    await waitFor(() => expect(placeholder()).not.toBeInTheDocument())
+    expect(addButton()).toBeDisabled()
+    expect(mockApi.getWatchlistEntries).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the add buttons when the lookup fails', async () => {
+    mockApi.getWatchlistEntries.mockRejectedValue(new Error('boom'))
+    renderPage()
+
+    await waitFor(() => expect(addButton()).toBeEnabled())
+    expect(placeholder()).not.toBeInTheDocument()
   })
 })
