@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import AppLayout from './AppLayout'
 import { ReturningNotificationsProvider } from '../contexts/ReturningNotificationsContext'
@@ -102,5 +102,50 @@ describe('AppLayout — Returning this week badge (#360)', () => {
     await waitFor(() => expect(mockApi.getReturningEpisodes).toHaveBeenCalled())
     expect(screen.getAllByRole('link', { name: /home/i }).length).toBeGreaterThan(0)
     expect(screen.queryByLabelText(/returning this week/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('AppLayout — mobile bottom bar (#447)', () => {
+  // The sidebar's <aside> shares the "Primary" label, but only the bottom bar is a named <nav>.
+  const bottomBar = () => within(screen.getByRole('navigation', { name: 'Primary' }))
+  const sidebar = () => within(screen.getByRole('complementary', { name: 'Primary' }))
+
+  it('gives every item an icon that is hidden from screen readers', async () => {
+    renderLayout()
+    await waitFor(() => expect(mockApi.getReturningEpisodes).toHaveBeenCalled())
+
+    const links = bottomBar().getAllByRole('link')
+    expect(links).toHaveLength(5)
+    links.forEach(link => {
+      const icons = link.querySelectorAll('svg')
+      expect(icons).toHaveLength(1)
+      expect(icons[0]).toHaveAttribute('aria-hidden', 'true')
+    })
+  })
+
+  it('names each item by its label alone when there is no badge', async () => {
+    renderLayout()
+    await waitFor(() => expect(mockApi.getReturningEpisodes).toHaveBeenCalled())
+
+    for (const name of ['Home', 'Discover', 'Library', 'Stats', 'Profile']) {
+      expect(bottomBar().getByRole('link', { name })).toBeInTheDocument()
+    }
+  })
+
+  it('still announces the unseen count after the Home label', async () => {
+    mockApi.getReturningEpisodes.mockResolvedValue([returning(10, 2, 4), returning(11, 1, 1)])
+
+    renderLayout()
+
+    expect(await bottomBar().findByRole('link', { name: 'Home 2 returning this week' })).toBeInTheDocument()
+  })
+
+  it('leaves the sidebar as text with its badge', async () => {
+    mockApi.getReturningEpisodes.mockResolvedValue([returning(10, 2, 4), returning(11, 1, 1)])
+
+    renderLayout()
+
+    const home = await sidebar().findByRole('link', { name: /^Home\s*2 returning this week$/ })
+    expect(home.querySelector('svg')).toBeNull()
   })
 })
