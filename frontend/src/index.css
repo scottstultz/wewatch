@@ -177,8 +177,10 @@ a {
   line-height: 1.1;
 }
 
-.hero-copy p,
-.panel p,
+/* Only paragraphs without a class: a bare `p` here outranks any single class, so it turned
+   titles, section labels and errors grey (#450). A paragraph with a class sets its own color. */
+.hero-copy p:not([class]),
+.panel p:not([class]),
 .stat-label {
   color: #94a3b8;
 }
@@ -1580,7 +1582,7 @@ div.people-row-photo {
 
 .panel-empty {
   margin: 0;
-  color: #64748b;
+  color: #94a3b8;
   font-size: 0.9375rem;
 }
 
@@ -2931,6 +2933,10 @@ div.people-row-photo {
   font-size: 0.6875rem;
   color: #475569;
   margin: 10px 0 0;
+}
+
+.panel .justwatch-attribution {
+  color: #94a3b8;
 }
 
 .justwatch-attribution a {

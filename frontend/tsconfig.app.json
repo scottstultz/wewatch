@@ -31,6 +31,7 @@
     "src/security-headers.test.ts",
     "src/nginx-serving.test.ts",
     "src/docker-compose.test.ts",
-    "src/tsconfig.test.ts"
+    "src/tsconfig.test.ts",
+    "src/text-colors.test.ts"
   ]
 }
