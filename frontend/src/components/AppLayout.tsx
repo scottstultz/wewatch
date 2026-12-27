@@ -1,29 +1,35 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useReturningNotifications } from '../contexts/ReturningNotificationsContext'
+import { DiscoverIcon, HomeIcon, LibraryIcon, ProfileIcon, StatsIcon } from './NavIcons'
 import TmdbAttribution from './TmdbAttribution'
 import WeWatchLogo from './WeWatchLogo'
 
 // Drives both the desktop sidebar and the mobile bottom bar. The bottom bar's column
-// count is hard-coded in index.css (.mobile-nav) — keep the two in step.
+// count is hard-coded in index.css (.mobile-nav) — keep the two in step. Only the bottom
+// bar shows the icons (#447).
 const navigationItems = [
-  { to: '/home', label: 'Home' },
-  { to: '/discover', label: 'Discover' },
-  { to: '/library', label: 'Library' },
-  { to: '/stats', label: 'Stats' },
-  { to: '/profile', label: 'Profile' },
+  { to: '/home', label: 'Home', Icon: HomeIcon },
+  { to: '/discover', label: 'Discover', Icon: DiscoverIcon },
+  { to: '/library', label: 'Library', Icon: LibraryIcon },
+  { to: '/stats', label: 'Stats', Icon: StatsIcon },
+  { to: '/profile', label: 'Profile', Icon: ProfileIcon },
 ]
 
 function AppLayout() {
   const { user, signOut } = useAuth()
   const { unseenCount } = useReturningNotifications()
 
-  // Only the Home entry carries the "Returning this week" unseen badge (#360).
+  // Only the Home entry carries the "Returning this week" unseen badge (#360). The leading
+  // space keeps the label and count apart in the link's accessible name; it isn't visible.
   const badgeFor = (to: string) =>
     to === '/home' && unseenCount > 0 ? (
-      <span className="nav-badge" aria-label={`${unseenCount} returning this week`}>
-        {unseenCount}
-      </span>
+      <>
+        {' '}
+        <span className="nav-badge" aria-label={`${unseenCount} returning this week`}>
+          {unseenCount}
+        </span>
+      </>
     ) : null
 
   return (
@@ -79,7 +85,8 @@ function AppLayout() {
                 isActive ? 'mobile-nav-link mobile-nav-link-active' : 'mobile-nav-link'
               }
             >
-              <span>{item.label}</span>
+              <item.Icon />
+              <span className="mobile-nav-label">{item.label}</span>
               {badgeFor(item.to)}
             </NavLink>
           ))}
