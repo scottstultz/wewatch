@@ -357,7 +357,7 @@ describe('RollTheDiceModal — slider does not resize the modal (#368)', () => {
     await waitFor(() => expect(screen.getByText('Checking runtimes…')).toBeInTheDocument())
 
     // The three things the pre-#368 body swap took down with it
-    expect(screen.getByPlaceholderText('Search titles…')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search titles' })).toBeInTheDocument()
     expect(screen.getByAltText('Paddington')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Roll All/ })).toBeInTheDocument()
 

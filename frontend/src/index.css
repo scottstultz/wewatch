@@ -378,7 +378,7 @@ a {
 
   .sidebar-user-name {
     font-size: 0.8125rem;
-    color: #64748b;
+    color: #94a3b8;
     padding: 0 14px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -490,6 +490,16 @@ a {
   gap: 12px;
 }
 
+.sign-in-field {
+  display: grid;
+  gap: 6px;
+}
+
+.sign-in-label {
+  color: #cbd5e1;
+  font-size: 0.875rem;
+}
+
 .sign-in-input {
   width: 100%;
   padding: 10px 14px;
@@ -505,10 +515,6 @@ a {
 
 .sign-in-input:focus {
   border-color: #6366f1;
-}
-
-.sign-in-input::placeholder {
-  color: #64748b;
 }
 
 .sign-in-email-btn {
@@ -533,7 +539,7 @@ a {
   padding: 10px;
   border: none;
   border-radius: 8px;
-  background: #6366f1;
+  background: #4f46e5;
   color: #f8fafc;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -543,7 +549,7 @@ a {
 }
 
 .sign-in-submit:hover:not(:disabled) {
-  background: #4f46e5;
+  background: #4338ca;
 }
 
 .sign-in-submit:disabled {
@@ -574,7 +580,7 @@ a {
 .sign-in-toggle-btn {
   background: none;
   border: none;
-  color: #6366f1;
+  color: #818cf8;
   font-size: inherit;
   cursor: pointer;
   padding: 0;
@@ -583,14 +589,14 @@ a {
 }
 
 .sign-in-toggle-btn:hover {
-  color: #818cf8;
+  color: #a5b4fc;
 }
 
 .sign-in-divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #64748b;
+  color: #94a3b8;
   font-size: 0.8125rem;
 }
 
@@ -622,7 +628,7 @@ a {
 
 .search-input {
   width: 100%;
-  padding: 10px 36px 10px 14px;
+  padding: 10px 14px;
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.6);
@@ -637,8 +643,14 @@ a {
   display: none;
 }
 
+/* Only once there is text, and so a clear button: narrow phones need the room for the
+   placeholder (#452) */
+.search-input:not(:placeholder-shown) {
+  padding-right: 44px;
+}
+
 .search-input::placeholder {
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .search-input:focus {
@@ -1047,7 +1059,7 @@ a {
 }
 
 .library-empty {
-  color: #64748b;
+  color: #94a3b8;
   font-size: 0.9375rem;
   padding: 8px 0;
 }
@@ -1218,14 +1230,16 @@ div.people-row-photo {
 }
 
 .cast-character {
-  color: #64748b;
+  color: #94a3b8;
   font-size: 0.75rem;
   line-height: 1.3;
 }
 
 .title-action-row {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  /* Room for the 44px tap areas (#452), also when Remove wraps below the thumbs */
+  gap: 14px 8px;
   flex-wrap: wrap;
   margin-top: 6px;
 }
@@ -1347,7 +1361,7 @@ div.people-row-photo {
   border: none;
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.75);
-  color: #94a3b8;
+  color: #e2e8f0;
   font-size: 13px;
   line-height: 1;
   cursor: pointer;
@@ -1365,7 +1379,8 @@ div.people-row-photo {
 .thumbs-rating {
   display: flex;
   align-items: center;
-  gap: 6px;
+  /* 30px circles with 44px tap areas (#452) */
+  gap: 14px;
 }
 
 .thumb-btn {
@@ -1549,7 +1564,8 @@ div.people-row-photo {
 .discover-status-picker {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  /* Room for the 44px tap areas (#452) */
+  gap: 14px;
   margin-top: 6px;
 }
 
@@ -1732,7 +1748,7 @@ div.people-row-photo {
 
 .tmdb-attribution-text {
   font-size: 0.6875rem;
-  color: #475569;
+  color: #94a3b8;
   line-height: 1.4;
   margin: 0;
 }
@@ -1813,7 +1829,7 @@ div.people-row-photo {
 
 .watchlist-default-badge {
   font-size: 0.6875rem;
-  color: #64748b;
+  color: #94a3b8;
   margin-left: auto;
 }
 
@@ -1835,7 +1851,7 @@ div.people-row-photo {
 }
 
 .watchlist-dropdown-item-new {
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .watchlist-dropdown-item-new:hover {
@@ -1869,7 +1885,7 @@ div.people-row-photo {
 }
 
 .watchlist-create-input::placeholder {
-  color: #475569;
+  color: #94a3b8;
 }
 
 .watchlist-create-btn {
@@ -1962,7 +1978,7 @@ div.people-row-photo {
   padding: 4px 8px;
   border: none;
   background: transparent;
-  color: #64748b;
+  color: #94a3b8;
   font-size: 1.25rem;
   cursor: pointer;
   transition: color 0.15s;
@@ -2022,7 +2038,7 @@ div.people-row-photo {
   border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: 6px;
   background: transparent;
-  color: #64748b;
+  color: #94a3b8;
   font-size: 0.75rem;
   cursor: pointer;
   transition: color 0.15s;
@@ -2069,7 +2085,7 @@ div.people-row-photo {
 }
 
 .member-email {
-  color: #64748b;
+  color: #94a3b8;
   font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
@@ -2083,7 +2099,7 @@ div.people-row-photo {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: #64748b;
+  color: #94a3b8;
   background: rgba(100, 116, 139, 0.15);
   white-space: nowrap;
 }
@@ -2158,7 +2174,7 @@ div.people-row-photo {
 }
 
 .discover-picker-label {
-  color: #64748b;
+  color: #94a3b8;
   font-size: 0.8125rem;
   white-space: nowrap;
 }
@@ -2224,6 +2240,11 @@ div.people-row-photo {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+/* Keeps the 44px tap areas clear of the trailer link above and the status below (#452) */
+.show-detail-info .thumbs-rating {
+  margin: 8px 0 4px;
 }
 
 .show-detail-title {
@@ -2344,7 +2365,7 @@ div.people-row-photo {
 
 .bulk-season-count {
   font-size: 0.75rem;
-  color: #64748b;
+  color: #94a3b8;
   margin-left: 4px;
 }
 
@@ -2375,12 +2396,10 @@ div.people-row-photo {
   }
 }
 
-.episode-row-dimmed {
-  opacity: 0.45;
-}
-
+/* Not aired yet. Dimmed by color, since opacity would drop the date below 4.5:1 (#452) */
+.episode-row-dimmed .episode-name,
 .episode-row-watched .episode-info .episode-name {
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .episode-checkbox {
@@ -2435,7 +2454,7 @@ div.people-row-photo {
 
 .episode-meta {
   font-size: 0.75rem;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 /* Episodes link on Library cards */
@@ -2456,7 +2475,7 @@ div.people-row-photo {
   display: block;
   margin-top: 2px;
   font-size: 0.6875rem;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 /* "Returning this week" air date on a Home tile (#321) */
@@ -2464,7 +2483,7 @@ div.people-row-photo {
   display: block;
   margin-top: 2px;
   font-size: 0.75rem;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 /* ── Flip a coin ──────────────────────────────────────────── */
@@ -2988,23 +3007,18 @@ div.people-row-photo {
 
 .justwatch-attribution {
   font-size: 0.6875rem;
-  color: #475569;
+  color: #94a3b8;
   margin: 10px 0 0;
 }
 
-.panel .justwatch-attribution {
-  color: #94a3b8;
-}
-
 .justwatch-attribution a {
-  color: #64748b;
   text-decoration: underline;
 }
 
 /* #419: quiet badge-meaning hint, paired with the JustWatch attribution */
 .provider-badge-hint {
   font-size: 0.75rem;
-  color: #64748b;
+  color: #94a3b8;
   margin: 12px 0 0;
 }
 
@@ -3012,7 +3026,7 @@ div.people-row-photo {
 .provider-setup-pointer {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
   font-size: 0.8125rem;
   color: #94a3b8;
   margin: 0 0 12px;
@@ -3027,7 +3041,7 @@ div.people-row-photo {
   flex: none;
   background: none;
   border: none;
-  color: #64748b;
+  color: #94a3b8;
   cursor: pointer;
   font-size: 0.75rem;
   line-height: 1;
@@ -3298,7 +3312,8 @@ div.people-row-photo {
 
 .genre-filter-search .search-input {
   font-size: 0.875rem;
-  padding: 8px 32px 8px 12px;
+  padding-block: 8px;
+  padding-left: 12px;
 }
 
 /* Only the checkbox list scrolls — the search field and the Clear/Apply footer stay put. */
@@ -3445,4 +3460,57 @@ div.people-row-photo {
   .link-button:hover {
     color: #bfdbfe;
   }
+}
+
+/* ── 44px tap areas (#452) ─────────────────────────────────── */
+
+/* The controls keep their visible size; an invisible box centered on each one takes the
+   taps around it. Neighbors need enough of a gap that two boxes don't overlap. */
+.episode-checkbox,
+.thumb-btn,
+.watchlist-manage-btn,
+.watchlist-dropdown-trigger,
+.show-detail-back-btn,
+.discover-round-btn-add,
+.discover-added-chip,
+.discover-status-option,
+.title-action-btn,
+.library-tab,
+.undo-snackbar-btn,
+.bulk-season-btn,
+.provider-setup-pointer-dismiss {
+  position: relative;
+}
+
+/* The last three are pinned to a corner with position: absolute, so they stay out of the
+   rule above. */
+.episode-checkbox::after,
+.thumb-btn::after,
+.watchlist-manage-btn::after,
+.watchlist-dropdown-trigger::after,
+.show-detail-back-btn::after,
+.discover-round-btn-add::after,
+.discover-added-chip::after,
+.discover-status-option::after,
+.title-action-btn::after,
+.library-tab::after,
+.undo-snackbar-btn::after,
+.bulk-season-btn::after,
+.provider-setup-pointer-dismiss::after,
+.title-dismiss-btn::after,
+.search-clear-btn::after,
+.list-manage-close::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+/* The card clips whatever passes its edge, so this one grows inward from the corner */
+.title-dismiss-btn::after {
+  top: calc(50% + 3px);
+  left: calc(50% - 3px);
 }

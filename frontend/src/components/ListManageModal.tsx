@@ -175,6 +175,7 @@ function ListManageModal({
                   <input
                     className="watchlist-create-input"
                     type="text"
+                    aria-label="List name"
                     value={renameName}
                     onChange={e => setRenameName(e.target.value)}
                     autoFocus
@@ -215,6 +216,7 @@ function ListManageModal({
                   ) : isOwner ? (
                     <select
                       className="member-role-select"
+                      aria-label={`Role for ${member.displayName}`}
                       value={member.role}
                       onChange={e => handleRoleChange(member.userId, e.target.value as MemberRole)}
                       disabled={isBusy}
@@ -248,6 +250,7 @@ function ListManageModal({
                   className="watchlist-create-input"
                   type="email"
                   placeholder="Invite by email..."
+                  aria-label="Invite by email"
                   value={inviteEmail}
                   onChange={e => setInviteEmail(e.target.value)}
                   disabled={isBusy}

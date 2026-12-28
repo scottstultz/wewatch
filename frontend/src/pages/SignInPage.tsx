@@ -182,73 +182,91 @@ function SignInPage() {
           </button>
         ) : mode === 'signin' ? (
           <form className="sign-in-form" onSubmit={handleSignIn}>
-            <input
-              className="sign-in-input"
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-            />
-            <input
-              className="sign-in-input"
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-            />
+            <div className="sign-in-field">
+              <label className="sign-in-label" htmlFor="sign-in-email">Email</label>
+              <input
+                id="sign-in-email"
+                className="sign-in-input"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+              />
+            </div>
+            <div className="sign-in-field">
+              <label className="sign-in-label" htmlFor="sign-in-password">Password</label>
+              <input
+                id="sign-in-password"
+                className="sign-in-input"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
+            </div>
             <button className="sign-in-submit" type="submit" disabled={loading}>
               {loading ? 'Signing in…' : 'Sign In'}
             </button>
           </form>
         ) : (
           <form className="sign-in-form" onSubmit={handleRegister}>
-            <input
-              className="sign-in-input"
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-            />
-            <input
-              className="sign-in-input"
-              type="text"
-              placeholder="Display name"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              required
-              autoComplete="name"
-            />
-            <input
-              className="sign-in-input"
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value)
-                setFieldError(null)
-              }}
-              required
-              minLength={8}
-              autoComplete="new-password"
-            />
-            <input
-              className="sign-in-input"
-              type="password"
-              placeholder="Confirm password"
-              value={confirmPassword}
-              onChange={(e) => {
-                setConfirmPassword(e.target.value)
-                setFieldError(null)
-              }}
-              required
-              autoComplete="new-password"
-            />
+            <div className="sign-in-field">
+              <label className="sign-in-label" htmlFor="sign-in-email">Email</label>
+              <input
+                id="sign-in-email"
+                className="sign-in-input"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+              />
+            </div>
+            <div className="sign-in-field">
+              <label className="sign-in-label" htmlFor="sign-in-name">Display name</label>
+              <input
+                id="sign-in-name"
+                className="sign-in-input"
+                type="text"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                required
+                autoComplete="name"
+              />
+            </div>
+            <div className="sign-in-field">
+              <label className="sign-in-label" htmlFor="sign-in-password">Password</label>
+              <input
+                id="sign-in-password"
+                className="sign-in-input"
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  setFieldError(null)
+                }}
+                required
+                minLength={8}
+                autoComplete="new-password"
+              />
+            </div>
+            <div className="sign-in-field">
+              <label className="sign-in-label" htmlFor="sign-in-confirm-password">Confirm password</label>
+              <input
+                id="sign-in-confirm-password"
+                className="sign-in-input"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value)
+                  setFieldError(null)
+                }}
+                required
+                autoComplete="new-password"
+              />
+            </div>
             {fieldError && <p className="sign-in-field-error">{fieldError}</p>}
             <button className="sign-in-submit" type="submit" disabled={loading}>
               {loading ? 'Creating account…' : 'Create Account'}

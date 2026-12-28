@@ -218,7 +218,7 @@ describe('LibraryPage genre filter (#382)', () => {
     expect(screen.getByText('Crazy Rich Asians')).toBeInTheDocument()
     expect(screen.queryByText('Barbie')).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByPlaceholderText('Search your library…'), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search your library' }), {
       target: { value: 'notting' },
     })
 
@@ -750,5 +750,16 @@ describe('LibraryPage titles open from a real link (#451)', () => {
     expect(screen.getByText('Removed The Matrix')).toBeInTheDocument()
 
     expect(screen.getByTestId('location')).toHaveTextContent('/library')
+  })
+})
+
+describe('LibraryPage field names (#452)', () => {
+  it('names the new-list field', async () => {
+    await renderLibrary(makeEntry(null))
+
+    fireEvent.click(screen.getByRole('button', { name: 'My List' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ New list' }))
+
+    expect(screen.getByRole('textbox', { name: 'New list name' })).toBeInTheDocument()
   })
 })

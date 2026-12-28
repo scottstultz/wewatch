@@ -298,9 +298,9 @@ function DiscoverPage() {
   const visibleResults = activeGenreIds.length > 0
     ? results.filter(t => activeGenreIds.every(id => (t.genreIds ?? []).includes(id)))
     : results
-  const searchPlaceholder = activeGenreIds.length > 0
-    ? `Search ${medium === 'TV' ? 'TV shows' : 'movies'}…`
-    : 'Search movies and TV shows…'
+  const searchLabel = activeGenreIds.length > 0
+    ? `Search ${medium === 'TV' ? 'TV shows' : 'movies'}`
+    : 'Search movies and TV shows'
   const clearGenres = () => updateSearchParams({ genres: null })
 
   const browseMode = catalogSettled && !hasQuery && activeGenreIds.length > 0
@@ -611,7 +611,8 @@ function DiscoverPage() {
               ref={searchInputRef}
               className="search-input"
               type="search"
-              placeholder={searchPlaceholder}
+              placeholder={`${searchLabel}…`}
+              aria-label={searchLabel}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoFocus
@@ -650,8 +651,9 @@ function DiscoverPage() {
 
           {watchlists.length > 1 && (
             <div className="discover-watchlist-picker">
-              <span className="discover-picker-label">{canEdit ? 'Adding to:' : 'Viewing:'}</span>
+              <label className="discover-picker-label" htmlFor="list-picker">{canEdit ? 'Adding to:' : 'Viewing:'}</label>
               <select
+                id="list-picker"
                 className="discover-picker-select"
                 value={selectedWatchlistId ?? ''}
                 onChange={e => selectWatchlist(Number(e.target.value))}

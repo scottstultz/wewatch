@@ -300,6 +300,7 @@ function LibraryPage() {
                 className="watchlist-create-input"
                 type="text"
                 placeholder="Watchlist name…"
+                aria-label="New list name"
                 value={newWatchlistName}
                 onChange={e => setNewWatchlistName(e.target.value)}
                 disabled={isCreating}
@@ -355,6 +356,7 @@ function LibraryPage() {
                 className="search-input"
                 type="search"
                 placeholder="Search your library…"
+                aria-label="Search your library"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
               />

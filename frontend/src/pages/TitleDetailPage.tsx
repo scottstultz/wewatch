@@ -373,8 +373,9 @@ function TitleDetailPage() {
 
               {watchlists.length > 1 && !lookupPending && !entry && (
                 <div className="discover-watchlist-picker">
-                  <span className="discover-picker-label">{canEdit ? 'Adding to:' : 'Viewing:'}</span>
+                  <label className="discover-picker-label" htmlFor="list-picker">{canEdit ? 'Adding to:' : 'Viewing:'}</label>
                   <select
+                    id="list-picker"
                     className="discover-picker-select"
                     value={selectedWatchlistId ?? ''}
                     onChange={e => selectWatchlist(Number(e.target.value))}

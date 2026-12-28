@@ -122,8 +122,8 @@ describe('SignInPage', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Sign in with email' }))
 
-      expect(screen.getByPlaceholderText('Email')).toBeInTheDocument()
-      expect(screen.getByPlaceholderText('Password')).toBeInTheDocument()
+      expect(screen.getByLabelText('Email')).toBeInTheDocument()
+      expect(screen.getByLabelText('Password')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Sign in with email' })).not.toBeInTheDocument()
       expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement)
     })
@@ -133,8 +133,30 @@ describe('SignInPage', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Create one' }))
 
-      expect(screen.getByPlaceholderText('Display name')).toBeInTheDocument()
+      expect(screen.getByLabelText('Display name')).toBeInTheDocument()
       expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement)
+    })
+
+    // #452: autofill relies on the field types and autocomplete hints staying as they are.
+    it.each([
+      ['Sign in with email', [['Email', 'email', 'email'], ['Password', 'password', 'current-password']]],
+      ['Create one', [
+        ['Email', 'email', 'email'],
+        ['Display name', 'text', 'name'],
+        ['Password', 'password', 'new-password'],
+        ['Confirm password', 'password', 'new-password'],
+      ]],
+    ])('labels every field after "%s" and keeps its autofill hints (#452)', (button, fields) => {
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: button }))
+
+      expect(document.querySelectorAll('input')).toHaveLength(fields.length)
+      for (const [label, type, autocomplete] of fields) {
+        expect(screen.getByText(label, { selector: 'label' })).toBeInTheDocument()
+        expect(screen.getByLabelText(label)).toHaveAttribute('type', type)
+        expect(screen.getByLabelText(label)).toHaveAttribute('autocomplete', autocomplete)
+      }
     })
 
     it('shows the session-expired message while the form is hidden', async () => {
@@ -220,8 +242,8 @@ describe('SignInPage', () => {
       expect(screen.getByText(MESSAGE)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-      fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'a@example.com' } })
-      fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'password1' } })
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'a@example.com' } })
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password1' } })
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
       })

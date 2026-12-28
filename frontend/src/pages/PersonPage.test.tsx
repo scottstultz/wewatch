@@ -390,6 +390,7 @@ describe('PersonPage roles (#449)', () => {
     await renderLoaded()
 
     expect(await screen.findByText('Adding to:')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Adding to:' })).toBeInTheDocument()
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Add to watchlist' }).length).toBeGreaterThan(0)
   })
