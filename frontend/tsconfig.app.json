@@ -32,6 +32,7 @@
     "src/nginx-serving.test.ts",
     "src/docker-compose.test.ts",
     "src/tsconfig.test.ts",
-    "src/text-colors.test.ts"
+    "src/text-colors.test.ts",
+    "src/tap-targets.test.ts"
   ]
 }

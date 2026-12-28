@@ -117,8 +117,8 @@ describe('deep links to protected routes (#308)', () => {
     expect(screen.getByText('Sign in to continue')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with email' }))
-    fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'user@example.com' } })
-    fireEvent.change(screen.getByPlaceholderText('Password'), { target: { value: 'hunter2xx' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'user@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'hunter2xx' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
 
     // Lands on the requested person page, not /home

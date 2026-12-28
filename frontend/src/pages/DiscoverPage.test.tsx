@@ -492,7 +492,7 @@ describe('DiscoverPage genre browse (#384)', () => {
     renderAt('/?genres=35,10749&medium=MOVIE')
     await screen.findByText('Notting Hill')
 
-    fireEvent.change(screen.getByRole('searchbox', { name: '' }), { target: { value: 'love' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search movies' }), { target: { value: 'love' } })
 
     // The genre scope survives: writing ?q= used to replace the whole query string
     // and drop the selection on every keystroke
@@ -528,7 +528,7 @@ describe('DiscoverPage genre browse (#384)', () => {
     await screen.findByText('Severance')
     expect(mockApi.browseByGenre).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByRole('searchbox', { name: '' }), { target: { value: 'day' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search movies and TV shows' }), { target: { value: 'day' } })
 
     await screen.findByText('Groundhog Day')
     expect(mockApi.browseByGenre).not.toHaveBeenCalled()
@@ -611,6 +611,14 @@ describe('DiscoverPage roles (#449)', () => {
     expect(screen.getByText('Viewing:')).toBeInTheDocument()
     expect(screen.queryByText('Adding to:')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add to watchlist' })).not.toBeInTheDocument()
+  })
+
+  it('names the search box and the list picker (#452)', async () => {
+    givenSharedList('EDITOR')
+    await renderWithShelves()
+
+    expect(await screen.findByRole('combobox', { name: 'Adding to:' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search movies and TV shows' })).toBeInTheDocument()
   })
 
   it('shows an editor the controls and no note', async () => {

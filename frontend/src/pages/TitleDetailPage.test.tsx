@@ -481,7 +481,7 @@ describe('TitleDetailPage roles (#449)', () => {
     expect(screen.queryByRole('button', { name: 'Want to Watch' })).not.toBeInTheDocument()
     expect(screen.queryByText('Adding to:')).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Viewing:' }), { target: { value: '1' } })
 
     expect(await screen.findByRole('button', { name: 'Want to Watch' })).toBeEnabled()
     expect(screen.getByText('Adding to:')).toBeInTheDocument()

@@ -1880,3 +1880,28 @@ on it open the title. Raise the whole row, as `.title-action-row` does, so a nea
 tile (#401) is therefore the link's own `title`.
 
 jsdom has no layout, so it can't show any of this; check with `elementFromPoint` in a real browser.
+
+## Text contrast, tap areas and field labels (#452)
+
+Text and placeholders meet 4.5:1 against their background. The secondary grey is `#94a3b8`; the
+darker `#64748b` and `#475569` are for icons only. `text-colors.test.ts` enforces both.
+
+Everyday controls keep their visible size but take taps over at least 44×44px, through one shared
+`::after` rule at the end of `index.css`. To cover a new control, add it to that rule and to
+`tap-targets.test.ts`. Four traps:
+
+⚠️ **Leave room between neighbors.** If two areas overlap, the later control takes the other's taps.
+That is why the thumbs, card action rows and status options are spaced wider than they look to need.
+
+⚠️ **A control pinned with `position: absolute` must stay out of the `position: relative` list**, or
+it drops out of its corner.
+
+⚠️ **A clipping parent cuts the tap area off.** `.title-dismiss-btn` sits at a card's edge, so its
+area is shifted inward.
+
+⚠️ **Dim text by color, not `opacity`**, which lowers contrast too. Disabled controls are exempt.
+
+Every field has a visible label or an `aria-label`; a placeholder alone doesn't count. The sign-in
+form uses visible labels and still renders only when asked for (#430).
+
+jsdom has no layout, so check sizes and overlaps with `elementFromPoint` in a real browser.

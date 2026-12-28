@@ -466,6 +466,7 @@ function RollTheDiceModal({
                     className="search-input"
                     type="search"
                     placeholder="Search titles…"
+                    aria-label="Search titles"
                     value={searchTerm}
                     onChange={e => setSearchTerm(e.target.value)}
                   />
