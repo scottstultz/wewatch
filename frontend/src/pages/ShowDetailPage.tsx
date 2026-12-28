@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useApi, useAuth } from '../contexts/AuthContext'
+import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import OverviewCastPanel from '../components/OverviewCastPanel'
 import StatusBadge from '../components/StatusBadge'
@@ -8,7 +8,9 @@ import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
 import ThumbsRating from '../components/ThumbsRating'
 import TitleCard, { cardKey } from '../components/TitleCard'
 import UndoSnackbar from '../components/UndoSnackbar'
+import ViewOnlyNote from '../components/ViewOnlyNote'
 import WhereToWatch from '../components/WhereToWatch'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { formatYear } from '../utils/formatYear'
@@ -54,9 +56,8 @@ function ShowDetailPage() {
   const { entryId: entryIdParam } = useParams<{ entryId: string }>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
   const api = useApi()
-  const { selectedWatchlistId, selectedWatchlist } = useWatchlists()
+  const { selectedWatchlistId } = useWatchlists()
 
   const watchlistId = Number(searchParams.get('wl')) || selectedWatchlistId
   const entryId = Number(entryIdParam)
@@ -121,12 +122,7 @@ function ShowDetailPage() {
   const [isBulkMarking, setIsBulkMarking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Determine viewer role — viewers cannot toggle
-  const canEdit = useMemo(() => {
-    if (!selectedWatchlist || !user) return false
-    const member = selectedWatchlist.members.find(m => m.userId === user.id)
-    return member?.role === 'OWNER' || member?.role === 'EDITOR'
-  }, [selectedWatchlist, user])
+  const canEdit = useCanEdit(watchlistId)
 
   // ── Load entry ─────────────────────────────────────────────
 
@@ -240,6 +236,7 @@ function ShowDetailPage() {
             title={rec}
             status={cardStatus[cardKey(rec)] ?? 'idle'}
             isPicking={pickingKey === cardKey(rec)}
+            canEdit={canEdit}
             onAdd={handleAddToWatchlist}
             onChangeStatus={handleCardChangeStatus}
             onTogglePicker={togglePicker}
@@ -642,6 +639,7 @@ function ShowDetailPage() {
                   </div>
                 )
               )}
+              {!canEdit && <ViewOnlyNote />}
               {statusError && (
                 <p className="discover-added-label discover-error-label" role="alert">{statusError}</p>
               )}

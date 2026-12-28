@@ -9,6 +9,8 @@ import { PersonSilhouette } from '../components/OverviewCastPanel'
 import UndoSnackbar from '../components/UndoSnackbar'
 import TitleCard, { cardKey } from '../components/TitleCard'
 import type { AddHandler, CardStatus, DismissHandler, OpenHandler, RemoveHandler, ToggleHandler } from '../components/TitleCard'
+import ViewOnlyNote from '../components/ViewOnlyNote'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
 import { catalogFor } from '../utils/genreCatalog'
@@ -48,6 +50,7 @@ interface ShelfRowProps {
   titles: TitleSearchResponse[]
   cardStatus: Record<string, CardStatus>
   pickingKey: string | null
+  canEdit: boolean
   onAdd: AddHandler
   onChangeStatus: AddHandler
   onTogglePicker: ToggleHandler
@@ -57,7 +60,7 @@ interface ShelfRowProps {
   providersById?: Map<number, WatchProvider>
 }
 
-function ShelfRow({ titles, cardStatus, pickingKey, onAdd, onChangeStatus, onTogglePicker, onOpen, onRemove, onDismiss, providersById }: ShelfRowProps) {
+function ShelfRow({ titles, cardStatus, pickingKey, canEdit, onAdd, onChangeStatus, onTogglePicker, onOpen, onRemove, onDismiss, providersById }: ShelfRowProps) {
   const rowRef = useRef<HTMLDivElement>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
@@ -103,6 +106,7 @@ function ShelfRow({ titles, cardStatus, pickingKey, onAdd, onChangeStatus, onTog
             title={title}
             status={cardStatus[cardKey(title)] ?? 'idle'}
             isPicking={pickingKey === cardKey(title)}
+            canEdit={canEdit}
             onAdd={onAdd}
             onChangeStatus={onChangeStatus}
             onTogglePicker={onTogglePicker}
@@ -126,6 +130,7 @@ function ShelfRow({ titles, cardStatus, pickingKey, onAdd, onChangeStatus, onTog
 function DiscoverPage() {
   const api = useApi()
   const { watchlists, selectedWatchlistId, selectWatchlist } = useWatchlists()
+  const canEdit = useCanEdit(selectedWatchlistId)
   const navigate = useNavigate()
   const navigationType = useNavigationType()
   // Search query lives in the URL (?q=) so back-navigation and refresh restore it
@@ -650,7 +655,7 @@ function DiscoverPage() {
 
           {watchlists.length > 1 && (
             <div className="discover-watchlist-picker">
-              <span className="discover-picker-label">Adding to:</span>
+              <span className="discover-picker-label">{canEdit ? 'Adding to:' : 'Viewing:'}</span>
               <select
                 className="discover-picker-select"
                 value={selectedWatchlistId ?? ''}
@@ -662,6 +667,7 @@ function DiscoverPage() {
               </select>
             </div>
           )}
+          {!canEdit && <ViewOnlyNote canSwitch={watchlists.length > 1} />}
         </div>
       </section>
 
@@ -727,6 +733,7 @@ function DiscoverPage() {
                     title={title}
                     status={cardStatus[cardKey(title)] ?? 'idle'}
                     isPicking={pickingKey === cardKey(title)}
+                    canEdit={canEdit}
                     onAdd={handleAddToWatchlist}
                     onChangeStatus={handleChangeStatus}
                     onTogglePicker={togglePicker}
@@ -776,6 +783,7 @@ function DiscoverPage() {
                       title={title}
                       status={cardStatus[cardKey(title)] ?? 'idle'}
                       isPicking={pickingKey === cardKey(title)}
+                      canEdit={canEdit}
                       onAdd={handleAddToWatchlist}
                       onChangeStatus={handleChangeStatus}
                       onTogglePicker={togglePicker}
@@ -838,6 +846,7 @@ function DiscoverPage() {
                       titles={dedupedTitles}
                       cardStatus={cardStatus}
                       pickingKey={pickingKey}
+                      canEdit={canEdit}
                       onAdd={handleAddToWatchlist}
                       onChangeStatus={handleChangeStatus}
                       onTogglePicker={togglePicker}

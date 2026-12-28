@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import TitleDetailPage from './TitleDetailPage'
 import { useWatchlists, WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
-import type { TitleDetailResponse, TitleSearchResponse, WatchlistEntryResponse, WatchlistResponse } from '../types/api'
+import type { MemberRole, TitleDetailResponse, TitleSearchResponse, WatchlistEntryResponse, WatchlistMemberResponse, WatchlistResponse } from '../types/api'
 
 // Mock at the service layer (#287 convention): the page gets a fake ApiClient
 // through useApi; the real WatchlistProvider runs on top of the same fake.
@@ -17,11 +17,14 @@ const mockApi = {
   findOrCreateTitle: vi.fn(),
   addToWatchlist: vi.fn(),
   updateWatchlistEntry: vi.fn(),
+  rateTitle: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
   ...(await importOriginal<typeof import('../contexts/AuthContext')>()),
   useApi: () => mockApi as unknown as ApiClient,
+  // useCanEdit (#449) looks this user up in the list's members.
+  useAuth: () => ({ user: { id: 1, name: 'Test User', email: 'user@example.com' } }),
 }))
 
 const watchlist: WatchlistResponse = {
@@ -440,5 +443,79 @@ describe('TitleDetailPage dismissing the status options (#445)', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
 
     expect(option()).toBeInTheDocument()
+  })
+})
+
+describe('TitleDetailPage roles (#449)', () => {
+  const member: WatchlistMemberResponse = {
+    userId: 1, email: 'user@example.com', displayName: 'Test User', role: 'OWNER', joinedAt: '2026-01-01T00:00:00Z',
+  }
+  const NOTE = 'You can only view this list. Choose another list to add titles.'
+
+  // The shared list comes first so it is the default selection.
+  function givenSharedList(role: MemberRole) {
+    mockApi.getWatchlists.mockResolvedValue([
+      { ...watchlist, id: 2, name: 'Family', type: 'SHARED', members: [{ ...member, role }] },
+      { ...watchlist, isDefault: false, members: [member] },
+    ])
+  }
+
+  const statusButton = () => screen.queryByRole('button', { name: /^Status:/ })
+
+  it('shows a viewer the status without a button, and says why', async () => {
+    givenSharedList('VIEWER')
+    mockApi.getWatchlistEntries.mockResolvedValue([matrixEntry])
+    renderPage()
+
+    expect(await screen.findByText('Watched')).toBeInTheDocument()
+    expect(statusButton()).not.toBeInTheDocument()
+    expect(screen.getByText('You can only view this list.')).toBeInTheDocument()
+  })
+
+  it('offers a viewer another list instead of adding, and adding works once it is chosen', async () => {
+    givenSharedList('VIEWER')
+    renderPage()
+
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    expect(screen.queryByText('Add to watchlist as:')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Want to Watch' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Adding to:')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
+
+    expect(await screen.findByRole('button', { name: 'Want to Watch' })).toBeEnabled()
+    expect(screen.getByText('Adding to:')).toBeInTheDocument()
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+  })
+
+  it('gives a viewer read-only "More Like This" cards', async () => {
+    givenSharedList('VIEWER')
+    mockApi.getRecommendations.mockResolvedValue([reloaded])
+    renderPage()
+    await screen.findByText(NOTE)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'More Like This' }))
+
+    expect(await screen.findByText('The Matrix Reloaded')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to watchlist' })).not.toBeInTheDocument()
+  })
+
+  it('lets a viewer rate', async () => {
+    givenSharedList('VIEWER')
+    mockApi.getTitleDetail.mockResolvedValue(makeDetail({ titleId: 42 }))
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thumbs up — more like this' }))
+
+    await waitFor(() => expect(mockApi.rateTitle).toHaveBeenCalledWith(42, 'UP'))
+  })
+
+  it.each<MemberRole>(['OWNER', 'EDITOR'])('shows an %s the controls and no note', async role => {
+    givenSharedList(role)
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: 'Want to Watch' })).toBeEnabled()
+    expect(screen.getByText('Adding to:')).toBeInTheDocument()
+    expect(screen.queryByText(/You can only view this list/)).not.toBeInTheDocument()
   })
 })

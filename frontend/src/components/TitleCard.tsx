@@ -1,3 +1,4 @@
+import StatusBadge from './StatusBadge'
 import StatusPicker, { STATUS_LABELS } from './StatusPicker'
 import { formatYear } from '../utils/formatYear'
 import type { TitleSearchResponse, WatchProvider, WatchStatus } from '../types/api'
@@ -19,6 +20,9 @@ interface TitleCardProps {
   title: TitleSearchResponse
   status: CardStatus
   isPicking: boolean
+  // From useCanEdit (#449). Required, so a page can't forget it: a viewer gets
+  // the status as plain text and no add button
+  canEdit: boolean
   onAdd: AddHandler
   onChangeStatus: AddHandler
   onTogglePicker: ToggleHandler
@@ -32,7 +36,7 @@ interface TitleCardProps {
   providersById?: Map<number, WatchProvider>
 }
 
-function TitleCard({ title, status, isPicking, onAdd, onChangeStatus, onTogglePicker, onOpen, onRemove, onDismiss, providersById }: TitleCardProps) {
+function TitleCard({ title, status, isPicking, canEdit, onAdd, onChangeStatus, onTogglePicker, onOpen, onRemove, onDismiss, providersById }: TitleCardProps) {
   const addedStatus =
     status === 'WANT_TO_WATCH' || status === 'WATCHING' || status === 'WATCHED' ? status : null
   const badgeProviders = (providersById && title.providerIds ? title.providerIds : [])
@@ -87,7 +91,9 @@ function TitleCard({ title, status, isPicking, onAdd, onChangeStatus, onTogglePi
         {title.character && (
           <p className="title-role" title={title.character}>{title.character}</p>
         )}
-        {addedStatus ? (
+        {!canEdit ? (
+          addedStatus && <StatusBadge status={addedStatus} />
+        ) : addedStatus ? (
           isPicking ? (
             <StatusPicker
               current={addedStatus}

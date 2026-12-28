@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComponentProps } from 'react'
 import { render, screen } from '@testing-library/react'
 import TitleCard from './TitleCard'
 
-function renderCard(releaseDate: string | null) {
+function renderCard(releaseDate: string | null, props: Partial<ComponentProps<typeof TitleCard>> = {}) {
   return render(
     <TitleCard
       title={{
@@ -16,11 +17,13 @@ function renderCard(releaseDate: string | null) {
       }}
       status="idle"
       isPicking={false}
+      canEdit
       onAdd={() => {}}
       onChangeStatus={() => {}}
       onTogglePicker={() => {}}
       onOpen={() => {}}
       onRemove={() => {}}
+      {...props}
     />,
   )
 }
@@ -55,5 +58,39 @@ describe('TitleCard January 1 release (#437)', () => {
     const { container } = renderCard('2011-01-01')
 
     expect(container.querySelector('.title-year')).toHaveTextContent(/^2011$/)
+  })
+})
+
+describe('TitleCard on a view-only list (#449)', () => {
+  const statusButton = () => screen.queryByRole('button', { name: /^Status:/ })
+  const addButton = () => screen.queryByRole('button', { name: /add/i })
+
+  it.each([false, true])('shows a plain status (picker open: %s)', isPicking => {
+    renderCard(null, { canEdit: false, status: 'WATCHED', isPicking })
+
+    expect(screen.getByText('Watched')).toBeInTheDocument()
+    expect(statusButton()).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove from list' })).not.toBeInTheDocument()
+  })
+
+  it.each(['idle', 'error'] as const)('offers no add button when the status is %s', status => {
+    renderCard(null, { canEdit: false, status })
+
+    expect(addButton()).not.toBeInTheDocument()
+  })
+
+  it('keeps "Not interested", which is personal', () => {
+    renderCard(null, { canEdit: false, onDismiss: () => {} })
+
+    expect(screen.getByRole('button', { name: 'Not interested in The Matrix' })).toBeInTheDocument()
+  })
+
+  it('keeps the controls on a list that can be edited', () => {
+    const { unmount } = renderCard(null, { status: 'WATCHED' })
+    expect(statusButton()).toBeInTheDocument()
+    unmount()
+
+    renderCard(null)
+    expect(addButton()).toBeInTheDocument()
   })
 })
