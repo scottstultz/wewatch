@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Dialog from './Dialog'
 import { useApi } from '../contexts/AuthContext'
 import type { TitleType, TonightPick, WatchlistEntryResponse } from '../types/api'
 
@@ -141,22 +142,8 @@ function RollTheDiceModal({
   const [appliedIndex, setAppliedIndex] = useState(ANY_INDEX)
   const appliedRef = useRef(ANY_INDEX)
 
-  // Close on Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
-
   // Clear any pending shuffle timer on unmount
   useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current) }, [])
-
-  const handleBackdropClick = useCallback(
-    (e: React.MouseEvent) => { if (e.target === e.currentTarget) onClose() },
-    [onClose],
-  )
 
   const loadWindow = useCallback((minutes: number) => {
     setFailedWindow(prev => (prev === minutes ? null : prev))
@@ -390,189 +377,186 @@ function RollTheDiceModal({
   const body = phase === 'select' ? bodyState() : null
 
   return (
-    <div className="flip-overlay" onClick={handleBackdropClick}>
-      <div
-        className={`flip-modal${phase === 'select' ? ' flip-modal-picker' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Roll the dice"
-      >
-        <button className="list-manage-close" onClick={onClose} aria-label="Close">×</button>
+    <Dialog
+      label="Roll the dice"
+      className={`flip-modal${phase === 'select' ? ' flip-modal-picker' : ''}`}
+      onClose={onClose}
+    >
+      <button className="list-manage-close" onClick={onClose} aria-label="Close">×</button>
 
-        {phase === 'select' && (
-          <>
-            <h3 className="flip-title">Roll the dice</h3>
+      {phase === 'select' && (
+        <>
+          <h3 className="flip-title">Roll the dice</h3>
 
-            {/* The Library's genre filter, named rather than re-derived (#383). The count is
-                what the *genre* filter left on this tab — both types, and deliberately stable
-                across slider stops: the toggle's `Movies (n)` / `TV (n)` and the CTA's
-                `Roll All (n Titles)` already report the stop, and a third number tracking
-                them would only ever duplicate or contradict them. */}
-            {activeGenres.length > 0 && (
-              <p className="flip-genre-caption">
-                {activeGenres.join(' + ')} · {entries.length} title{entries.length === 1 ? '' : 's'}
-              </p>
-            )}
+          {/* The Library's genre filter, named rather than re-derived (#383). The count is
+              what the *genre* filter left on this tab — both types, and deliberately stable
+              across slider stops: the toggle's `Movies (n)` / `TV (n)` and the CTA's
+              `Roll All (n Titles)` already report the stop, and a third number tracking
+              them would only ever duplicate or contradict them. */}
+          {activeGenres.length > 0 && (
+            <p className="flip-genre-caption">
+              {activeGenres.join(' + ')} · {entries.length} title{entries.length === 1 ? '' : 's'}
+            </p>
+          )}
 
-            <div className="library-tabs flip-type-toggle" role="group" aria-label="Movies or TV">
-              <button
-                type="button"
-                className={`library-tab${mediaType === 'MOVIE' ? ' library-tab-active' : ''}`}
-                aria-pressed={mediaType === 'MOVIE'}
-                onClick={() => chooseType('MOVIE')}
-              >
-                Movies ({movieCount})
-              </button>
-              <button
-                type="button"
-                className={`library-tab${mediaType === 'TV' ? ' library-tab-active' : ''}`}
-                aria-pressed={mediaType === 'TV'}
-                onClick={() => chooseType('TV')}
-              >
-                TV ({showCount})
-              </button>
+          <div className="library-tabs flip-type-toggle" role="group" aria-label="Movies or TV">
+            <button
+              type="button"
+              className={`library-tab${mediaType === 'MOVIE' ? ' library-tab-active' : ''}`}
+              aria-pressed={mediaType === 'MOVIE'}
+              onClick={() => chooseType('MOVIE')}
+            >
+              Movies ({movieCount})
+            </button>
+            <button
+              type="button"
+              className={`library-tab${mediaType === 'TV' ? ' library-tab-active' : ''}`}
+              aria-pressed={mediaType === 'TV'}
+              onClick={() => chooseType('TV')}
+            >
+              TV ({showCount})
+            </button>
+          </div>
+
+          <div className="flip-slider">
+            <input
+              type="range"
+              className="flip-slider-input"
+              min={0}
+              max={ANY_INDEX}
+              step={1}
+              value={windowIndex}
+              aria-label="How much time do you have?"
+              aria-valuetext={stopValueText(windowIndex)}
+              // Moves the thumb and nothing else — the fetch and the selection reset
+              // both wait for the drag to settle (#368).
+              onChange={e => setWindowIndex(Number(e.target.value))}
+            />
+            <div className="flip-slider-ticks" aria-hidden="true">
+              {TIME_STOPS.map((minutes, i) => (
+                <span
+                  key={windowLabel(minutes)}
+                  className={`flip-slider-tick${i === windowIndex ? ' flip-slider-tick-active' : ''}`}
+                >
+                  {windowLabel(minutes)}
+                </span>
+              ))}
             </div>
+          </div>
 
-            <div className="flip-slider">
-              <input
-                type="range"
-                className="flip-slider-input"
-                min={0}
-                max={ANY_INDEX}
-                step={1}
-                value={windowIndex}
-                aria-label="How much time do you have?"
-                aria-valuetext={stopValueText(windowIndex)}
-                // Moves the thumb and nothing else — the fetch and the selection reset
-                // both wait for the drag to settle (#368).
-                onChange={e => setWindowIndex(Number(e.target.value))}
-              />
-              <div className="flip-slider-ticks" aria-hidden="true">
-                {TIME_STOPS.map((minutes, i) => (
-                  <span
-                    key={windowLabel(minutes)}
-                    className={`flip-slider-tick${i === windowIndex ? ' flip-slider-tick-active' : ''}`}
-                  >
-                    {windowLabel(minutes)}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {body ?? (
-              <>
-                <div className="search-input-wrapper">
-                  <input
-                    className="search-input"
-                    type="search"
-                    placeholder="Search titles…"
-                    aria-label="Search titles"
-                    value={searchTerm}
-                    onChange={e => setSearchTerm(e.target.value)}
-                  />
-                  {searchTerm && (
-                    <button
-                      className="search-clear-btn"
-                      onClick={() => setSearchTerm('')}
-                      aria-label="Clear search"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-
-                <div className={`flip-select-grid${isChecking ? ' flip-select-grid-checking' : ''}`}>
-                  {visibleEntries.map(entry => {
-                    const isSelected = selected.has(entry.id)
-                    const pick = pickByEntryId.get(entry.id)
-                    return (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        className={`flip-tile${isSelected ? ' flip-tile-selected' : ''}`}
-                        aria-pressed={isSelected}
-                        // These tiles are the *previous* stop's set while a check is in
-                        // flight and some of them won't survive the new one, so they must
-                        // not be selectable. `disabled` rather than the stylesheet's
-                        // pointer-events alone: that leaves them keyboard-reachable (#368).
-                        // Since #372 this is the *only* reason a tile is disabled — never
-                        // for how many are already picked.
-                        disabled={isChecking}
-                        onClick={() => toggle(entry.id)}
-                        title={entry.name ?? undefined}
-                      >
-                        {entry.posterUrl ? (
-                          <img className="flip-tile-poster" src={entry.posterUrl} alt={entry.name ?? ''} loading="lazy" />
-                        ) : (
-                          <div className="flip-tile-poster flip-tile-poster-empty">{entry.name}</div>
-                        )}
-                        {pick && <span className="flip-tile-runtime">{pickLabel(pick)}</span>}
-                        {isSelected && <span className="flip-tile-check" aria-hidden="true">✓</span>}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <div className="flip-actions">
-                  {/* Only once something is selected — a count of zero is noise. It reads
-                      as a plain tally rather than a budget (#372): there is no ceiling to
-                      count towards. The in-flight message rides this slot on purpose
-                      (#368): it is already rendered unconditionally, so borrowing it costs
-                      no height, and a check has cleared the selection it would displace. */}
-                  <span className="flip-count" aria-live="polite">
-                    {isChecking
-                      ? 'Checking runtimes…'
-                      : selected.size > 0 ? `${selected.size} selected` : ''}
-                  </span>
-                  {/* key on the label so React remounts a fresh node whenever the CTA
-                      text/width changes. The button is otherwise reused in place, and on
-                      mobile browsers (Safari and Chrome alike) mutating a composited
-                      element's text while opacity animates over the .flip-overlay
-                      backdrop-filter leaves the old label painted underneath — two stacked
-                      buttons, or a left-edge fragment when a wider label shrinks. A remount
-                      tears the old node down and invalidates its paint region. (#370) */}
+          {body ?? (
+            <>
+              <div className="search-input-wrapper">
+                <input
+                  className="search-input"
+                  type="search"
+                  placeholder="Search titles…"
+                  aria-label="Search titles"
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                />
+                {searchTerm && (
                   <button
-                    key={cta.label}
-                    className="flip-go-btn"
-                    disabled={cta.disabled}
-                    onClick={cta.onClick}
+                    className="search-clear-btn"
+                    onClick={() => setSearchTerm('')}
+                    aria-label="Clear search"
                   >
-                    {cta.label}
-                  </button>
-                </div>
-              </>
-            )}
-          </>
-        )}
-
-        {phase === 'reveal' && (
-          <div className="flip-reveal">
-            <h3 className="flip-title">{isShuffling ? 'Rolling…' : 'You should watch'}</h3>
-
-            {revealEntry && (
-              <div
-                key={revealEntry.id}
-                className={`flip-reveal-card${isShuffling ? ' flip-reveal-shuffling' : ' flip-reveal-landed'}`}
-              >
-                <RevealCard entry={revealEntry} showBody={!isShuffling} />
-              </div>
-            )}
-
-            {!isShuffling && (
-              <div className="flip-reveal-actions">
-                {revealEntry?.type && (
-                  <button className="flip-go-btn" onClick={() => onOpenEntry(revealEntry)}>
-                    Open
+                    ✕
                   </button>
                 )}
-                <button className="flip-secondary-btn" onClick={rollAgain}>Roll again</button>
-                <button className="flip-secondary-btn" onClick={onClose}>Done</button>
               </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+
+              <div className={`flip-select-grid${isChecking ? ' flip-select-grid-checking' : ''}`}>
+                {visibleEntries.map(entry => {
+                  const isSelected = selected.has(entry.id)
+                  const pick = pickByEntryId.get(entry.id)
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className={`flip-tile${isSelected ? ' flip-tile-selected' : ''}`}
+                      aria-pressed={isSelected}
+                      // These tiles are the *previous* stop's set while a check is in
+                      // flight and some of them won't survive the new one, so they must
+                      // not be selectable. `disabled` rather than the stylesheet's
+                      // pointer-events alone: that leaves them keyboard-reachable (#368).
+                      // Since #372 this is the *only* reason a tile is disabled — never
+                      // for how many are already picked.
+                      disabled={isChecking}
+                      onClick={() => toggle(entry.id)}
+                      title={entry.name ?? undefined}
+                    >
+                      {entry.posterUrl ? (
+                        <img className="flip-tile-poster" src={entry.posterUrl} alt={entry.name ?? ''} loading="lazy" />
+                      ) : (
+                        <div className="flip-tile-poster flip-tile-poster-empty">{entry.name}</div>
+                      )}
+                      {pick && <span className="flip-tile-runtime">{pickLabel(pick)}</span>}
+                      {isSelected && <span className="flip-tile-check" aria-hidden="true">✓</span>}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="flip-actions">
+                {/* Only once something is selected — a count of zero is noise. It reads
+                    as a plain tally rather than a budget (#372): there is no ceiling to
+                    count towards. The in-flight message rides this slot on purpose
+                    (#368): it is already rendered unconditionally, so borrowing it costs
+                    no height, and a check has cleared the selection it would displace. */}
+                <span className="flip-count" aria-live="polite">
+                  {isChecking
+                    ? 'Checking runtimes…'
+                    : selected.size > 0 ? `${selected.size} selected` : ''}
+                </span>
+                {/* key on the label so React remounts a fresh node whenever the CTA
+                    text/width changes. The button is otherwise reused in place, and on
+                    mobile browsers (Safari and Chrome alike) mutating a composited
+                    element's text while opacity animates over the .dialog-overlay
+                    backdrop-filter leaves the old label painted underneath — two stacked
+                    buttons, or a left-edge fragment when a wider label shrinks. A remount
+                    tears the old node down and invalidates its paint region. (#370) */}
+                <button
+                  key={cta.label}
+                  className="flip-go-btn"
+                  disabled={cta.disabled}
+                  onClick={cta.onClick}
+                >
+                  {cta.label}
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {phase === 'reveal' && (
+        <div className="flip-reveal">
+          <h3 className="flip-title">{isShuffling ? 'Rolling…' : 'You should watch'}</h3>
+
+          {revealEntry && (
+            <div
+              key={revealEntry.id}
+              className={`flip-reveal-card${isShuffling ? ' flip-reveal-shuffling' : ' flip-reveal-landed'}`}
+            >
+              <RevealCard entry={revealEntry} showBody={!isShuffling} />
+            </div>
+          )}
+
+          {!isShuffling && (
+            <div className="flip-reveal-actions">
+              {revealEntry?.type && (
+                <button className="flip-go-btn" onClick={() => onOpenEntry(revealEntry)}>
+                  Open
+                </button>
+              )}
+              <button className="flip-secondary-btn" onClick={rollAgain}>Roll again</button>
+              <button className="flip-secondary-btn" onClick={onClose}>Done</button>
+            </div>
+          )}
+        </div>
+      )}
+    </Dialog>
   )
 }
 

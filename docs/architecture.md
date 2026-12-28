@@ -1834,6 +1834,26 @@ drop notice, Apply → `browseByGenre` → real TMDB comedy movies, and a genre 
 Movies. Checked in headless Chrome at 1280×1024 and a true 430×900; jsdom has no layout, so no
 Vitest test sees the panel geometry (#366/#368/#382 convention).
 
+## Native dialogs (#453)
+
+List management, its delete confirmation and Roll the dice all use `components/Dialog.tsx`, a
+`<dialog>` opened with `showModal()`. The browser then moves focus in, keeps Tab off the page
+behind, handles Escape and returns focus on close. Render the component to open it, unmount it to
+close it.
+
+- **The `<dialog>` is the full-screen backdrop, not the visible box.** The panel inside keeps its
+  own classes, so the dice picker's sizing (#368) and the `key` on its roll button (#370) are
+  unaffected, and a tap outside is simply a click on the `<dialog>` itself.
+- **The opening button must call `e.currentTarget.focus()`.** Safari doesn't focus a button when it
+  is clicked, so without this there is nothing for focus to return to.
+- **`close` is ignored while the dialog is open.** StrictMode closes and reopens it on mount, and
+  that `close` event arrives after the reopen. React also passes a nested dialog's `close` to the
+  outer one, so without the check, dismissing the delete confirmation would close both.
+- **It closes before it is removed.** Removing an open `<dialog>` doesn't restore focus.
+
+jsdom 29 has no `showModal()` or `close()`; `src/test/dialog.ts` fills in the parts the tests need.
+It can't show whether Tab stays inside, so check that in a real browser.
+
 ## Undo for destructive actions (#448)
 
 Removing a title from Library and "Mark all unwatched" can be undone for 6 seconds. Both are held

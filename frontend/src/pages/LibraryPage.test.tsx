@@ -763,3 +763,38 @@ describe('LibraryPage field names (#452)', () => {
     expect(screen.getByRole('textbox', { name: 'New list name' })).toBeInTheDocument()
   })
 })
+
+// fireEvent.click doesn't focus the button, and neither does a real click in Safari, so
+// these cover the openers focusing themselves.
+describe('LibraryPage dialogs return focus (#453)', () => {
+  it('returns focus to the dice button', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([
+      makeEntry(null), makeEntry(null, { id: 11, titleId: 56, name: 'Heat' }),
+    ])
+    render(
+      <MemoryRouter>
+        <WatchlistProvider>
+          <LibraryPage />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText('Heat')
+    const dialog = await openDice()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(diceFab()).toHaveFocus()
+  })
+
+  it('returns focus to Manage', async () => {
+    await renderLibrary(makeEntry(null))
+    const manage = screen.getByRole('button', { name: 'Manage' })
+    fireEvent.click(manage)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
+    expect(manage).toHaveFocus()
+  })
+})

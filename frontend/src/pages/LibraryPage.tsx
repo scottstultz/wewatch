@@ -316,7 +316,8 @@ function LibraryPage() {
           {selectedWatchlist && (
             <button
               className="watchlist-manage-btn"
-              onClick={() => { void flush(); setShowManageModal(true) }}
+              // Safari doesn't focus a clicked button; see Dialog (#453)
+              onClick={e => { e.currentTarget.focus(); void flush(); setShowManageModal(true) }}
             >
               Manage
             </button>
@@ -489,7 +490,7 @@ function LibraryPage() {
       {canRoll && (
         <button
           className="flip-fab"
-          onClick={() => { void flush(); setShowDice(true) }}
+          onClick={e => { e.currentTarget.focus(); void flush(); setShowDice(true) }}
           aria-label="Roll the dice — pick a random title to watch"
           title="Roll the dice"
         >

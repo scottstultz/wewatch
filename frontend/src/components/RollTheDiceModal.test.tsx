@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import RollTheDiceModal from './RollTheDiceModal'
+import { pressEscapeInDialog } from '../test/dialog'
 import type { ApiClient } from '../services/api'
 import type { TitleType, TonightPick, WatchlistEntryResponse } from '../types/api'
 
@@ -63,13 +64,13 @@ const DEFAULT_ENTRIES = [PADDINGTON, BREAKING_BAD, OBSCURE, DUNE, THE_BEAR]
 // Slider stops: 0=30m 1=45m 2=60m 3=90m 4=2h 5=Any
 const STOP = { m30: '0', m45: '1', m60: '2', m120: '4', any: '5' }
 
-function renderModal(entries = DEFAULT_ENTRIES, activeGenres: string[] = []) {
+function renderModal(entries = DEFAULT_ENTRIES, activeGenres: string[] = [], onClose = vi.fn()) {
   return render(
     <RollTheDiceModal
       entries={entries}
       activeGenres={activeGenres}
       watchlistId={1}
-      onClose={vi.fn()}
+      onClose={onClose}
       onOpenEntry={vi.fn()}
     />,
   )
@@ -475,5 +476,35 @@ describe('RollTheDiceModal — inherited genre filter (#383)', () => {
     expect(screen.getByText('No movies match those genres.')).toBeInTheDocument()
     // There *are* movies on this list — they just aren't comedies
     expect(screen.queryByText('No movies in this list.')).not.toBeInTheDocument()
+  })
+})
+
+describe('RollTheDiceModal — native dialog (#453)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockApi.getTonightPicks.mockResolvedValue([])
+  })
+
+  it('is a named modal <dialog> and opens with focus on Close', () => {
+    renderModal()
+
+    const dialog = screen.getByRole('dialog', { name: 'Roll the dice' })
+    expect(dialog.tagName).toBe('DIALOG')
+    // Not the search box, which would open a phone's keyboard
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+  })
+
+  it('closes on Escape', async () => {
+    const onClose = vi.fn()
+    renderModal(undefined, undefined, onClose)
+    await pressEscapeInDialog()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('closes on Close', () => {
+    const onClose = vi.fn()
+    renderModal(undefined, undefined, onClose)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onClose).toHaveBeenCalledOnce()
   })
 })

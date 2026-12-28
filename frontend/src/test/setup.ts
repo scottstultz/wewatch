@@ -6,6 +6,7 @@
 import { afterEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
+import { installDialogMethods } from './dialog'
 
 // Node 22+ ships its own experimental `localStorage` global that shadows
 // jsdom's and is non-functional unless Node's --localstorage-file flag is
@@ -50,3 +51,5 @@ globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserv
 
 // jsdom's scrollTo only logs a "not implemented" error — silence it
 window.scrollTo = () => {}
+
+installDialogMethods()

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import Dialog from './Dialog'
 import type { MemberRole, WatchlistResponse } from '../types/api'
 import { useApi } from '../contexts/AuthContext'
 
@@ -34,21 +35,7 @@ function ListManageModal({
   const [isRenaming, setIsRenaming] = useState(false)
   const [renameName, setRenameName] = useState(watchlist.name)
 
-  // Close on Escape
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
-
-  const handleBackdropClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) onClose()
-    },
-    [onClose],
-  )
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
 
   async function handleSetDefault() {
     setIsBusy(true)
@@ -80,7 +67,7 @@ function ListManageModal({
   }
 
   async function handleDelete() {
-    if (!confirm('Delete this watchlist? All entries will be permanently removed.')) return
+    setIsConfirmingDelete(false)
     setIsBusy(true)
     setError(null)
     try {
@@ -138,145 +125,172 @@ function ListManageModal({
   const isShared = watchlist.type === 'SHARED'
 
   return (
-    <div className="list-manage-overlay" onClick={handleBackdropClick}>
-      <div className="list-manage-modal">
-        <button className="list-manage-close" onClick={onClose} aria-label="Close">
-          &times;
-        </button>
+    <Dialog label={`Manage ${watchlist.name}`} className="list-manage-modal" onClose={onClose}>
+      <button className="list-manage-close" onClick={onClose} aria-label="Close">
+        &times;
+      </button>
 
-        <h3 className="list-manage-title">{watchlist.name}</h3>
+      <h3 className="list-manage-title">{watchlist.name}</h3>
 
-        {/* ── List Settings ──────────────────────────────────── */}
-        <div className="list-manage-section">
-          <h4 className="list-manage-section-title">Settings</h4>
+      {/* ── List Settings ──────────────────────────────────── */}
+      <div className="list-manage-section">
+        <h4 className="list-manage-section-title">Settings</h4>
 
-          {/* Default toggle */}
-          <div className="list-manage-setting-row">
-            <span className="list-manage-setting-label">Default list</span>
-            {watchlist.isDefault ? (
-              <span className="list-manage-default-active">Current default</span>
-            ) : (
-              <button
-                className="watchlist-create-btn"
-                onClick={handleSetDefault}
-                disabled={isBusy}
-              >
-                Set as default
-              </button>
-            )}
-          </div>
-
-          {/* Rename */}
-          {isOwner && (
-            <div className="list-manage-setting-row">
-              <span className="list-manage-setting-label">Name</span>
-              {isRenaming ? (
-                <form className="watchlist-rename-form" onSubmit={handleRename}>
-                  <input
-                    className="watchlist-create-input"
-                    type="text"
-                    aria-label="List name"
-                    value={renameName}
-                    onChange={e => setRenameName(e.target.value)}
-                    autoFocus
-                  />
-                  <button className="watchlist-create-btn" type="submit" disabled={isBusy || !renameName.trim()}>
-                    Save
-                  </button>
-                  <button className="watchlist-cancel-btn" type="button" onClick={() => setIsRenaming(false)}>
-                    Cancel
-                  </button>
-                </form>
-              ) : (
-                <button className="watchlist-rename-btn" onClick={() => { setIsRenaming(true); setRenameName(watchlist.name) }}>
-                  Rename
-                </button>
-              )}
-            </div>
+        {/* Default toggle */}
+        <div className="list-manage-setting-row">
+          <span className="list-manage-setting-label">Default list</span>
+          {watchlist.isDefault ? (
+            <span className="list-manage-default-active">Current default</span>
+          ) : (
+            <button
+              className="watchlist-create-btn"
+              onClick={handleSetDefault}
+              disabled={isBusy}
+            >
+              Set as default
+            </button>
           )}
         </div>
 
-        {/* ── Members & Roles ────────────────────────────────── */}
-        {isShared && (
-          <div className="list-manage-section">
-            <h4 className="list-manage-section-title">
-              Members ({watchlist.members.length})
-            </h4>
-
-            <ul className="member-list">
-              {watchlist.members.map(member => (
-                <li key={member.userId} className="member-row">
-                  <div className="member-info">
-                    <span className="member-name">{member.displayName}</span>
-                    <span className="member-email">{member.email}</span>
-                  </div>
-
-                  {member.role === 'OWNER' ? (
-                    <span className="member-role member-role-owner">Owner</span>
-                  ) : isOwner ? (
-                    <select
-                      className="member-role-select"
-                      aria-label={`Role for ${member.displayName}`}
-                      value={member.role}
-                      onChange={e => handleRoleChange(member.userId, e.target.value as MemberRole)}
-                      disabled={isBusy}
-                    >
-                      <option value="EDITOR">Editor</option>
-                      <option value="VIEWER">Viewer</option>
-                    </select>
-                  ) : (
-                    <span className={`member-role${member.role === 'VIEWER' ? ' member-role-viewer' : ''}`}>
-                      {ROLE_LABELS[member.role]}
-                    </span>
-                  )}
-
-                  {isOwner && member.role !== 'OWNER' && (
-                    <button
-                      className="title-action-btn title-action-btn-danger"
-                      onClick={() => handleRemoveMember(member.userId)}
-                      disabled={isBusy}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-
-            {/* Invite */}
-            {isOwner && (
-              <form className="member-invite-form" onSubmit={handleInvite}>
+        {/* Rename */}
+        {isOwner && (
+          <div className="list-manage-setting-row">
+            <span className="list-manage-setting-label">Name</span>
+            {isRenaming ? (
+              <form className="watchlist-rename-form" onSubmit={handleRename}>
                 <input
                   className="watchlist-create-input"
-                  type="email"
-                  placeholder="Invite by email..."
-                  aria-label="Invite by email"
-                  value={inviteEmail}
-                  onChange={e => setInviteEmail(e.target.value)}
-                  disabled={isBusy}
+                  type="text"
+                  aria-label="List name"
+                  value={renameName}
+                  onChange={e => setRenameName(e.target.value)}
+                  autoFocus
                 />
-                <button
-                  className="watchlist-create-btn"
-                  type="submit"
-                  disabled={isBusy || !inviteEmail.trim()}
-                >
-                  Invite
+                <button className="watchlist-create-btn" type="submit" disabled={isBusy || !renameName.trim()}>
+                  Save
+                </button>
+                <button className="watchlist-cancel-btn" type="button" onClick={() => setIsRenaming(false)}>
+                  Cancel
                 </button>
               </form>
+            ) : (
+              <button className="watchlist-rename-btn" onClick={() => { setIsRenaming(true); setRenameName(watchlist.name) }}>
+                Rename
+              </button>
             )}
           </div>
         )}
-
-        {error && <p className="members-error">{error}</p>}
-
-        {/* Delete */}
-        {isOwner && isShared && (
-          <button className="watchlist-delete-btn" onClick={handleDelete} disabled={isBusy}>
-            Delete watchlist
-          </button>
-        )}
       </div>
-    </div>
+
+      {/* ── Members & Roles ────────────────────────────────── */}
+      {isShared && (
+        <div className="list-manage-section">
+          <h4 className="list-manage-section-title">
+            Members ({watchlist.members.length})
+          </h4>
+
+          <ul className="member-list">
+            {watchlist.members.map(member => (
+              <li key={member.userId} className="member-row">
+                <div className="member-info">
+                  <span className="member-name">{member.displayName}</span>
+                  <span className="member-email">{member.email}</span>
+                </div>
+
+                {member.role === 'OWNER' ? (
+                  <span className="member-role member-role-owner">Owner</span>
+                ) : isOwner ? (
+                  <select
+                    className="member-role-select"
+                    aria-label={`Role for ${member.displayName}`}
+                    value={member.role}
+                    onChange={e => handleRoleChange(member.userId, e.target.value as MemberRole)}
+                    disabled={isBusy}
+                  >
+                    <option value="EDITOR">Editor</option>
+                    <option value="VIEWER">Viewer</option>
+                  </select>
+                ) : (
+                  <span className={`member-role${member.role === 'VIEWER' ? ' member-role-viewer' : ''}`}>
+                    {ROLE_LABELS[member.role]}
+                  </span>
+                )}
+
+                {isOwner && member.role !== 'OWNER' && (
+                  <button
+                    className="title-action-btn title-action-btn-danger"
+                    onClick={() => handleRemoveMember(member.userId)}
+                    disabled={isBusy}
+                  >
+                    Remove
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          {/* Invite */}
+          {isOwner && (
+            <form className="member-invite-form" onSubmit={handleInvite}>
+              <input
+                className="watchlist-create-input"
+                type="email"
+                placeholder="Invite by email..."
+                aria-label="Invite by email"
+                value={inviteEmail}
+                onChange={e => setInviteEmail(e.target.value)}
+                disabled={isBusy}
+              />
+              <button
+                className="watchlist-create-btn"
+                type="submit"
+                disabled={isBusy || !inviteEmail.trim()}
+              >
+                Invite
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
+      {error && <p className="members-error">{error}</p>}
+
+      {/* Delete */}
+      {isOwner && isShared && (
+        <button
+          className="watchlist-delete-btn"
+          // Safari doesn't focus a clicked button; see Dialog
+          onClick={e => { e.currentTarget.focus(); setIsConfirmingDelete(true) }}
+          disabled={isBusy}
+        >
+          Delete watchlist
+        </button>
+      )}
+
+      {isConfirmingDelete && (
+        <Dialog
+          role="alertdialog"
+          label={`Delete “${watchlist.name}”?`}
+          describedBy="list-delete-warning"
+          className="list-manage-modal"
+          onClose={() => setIsConfirmingDelete(false)}
+        >
+          <h3 className="list-manage-title">Delete “{watchlist.name}”?</h3>
+          <p id="list-delete-warning" className="list-delete-warning">
+            Every title on this list will be permanently removed, for everyone it is shared with.
+          </p>
+          {/* Cancel first, so it is what gets focus on open */}
+          <div className="list-delete-actions">
+            <button className="watchlist-cancel-btn" onClick={() => setIsConfirmingDelete(false)}>
+              Cancel
+            </button>
+            <button className="watchlist-delete-btn" onClick={handleDelete}>
+              Delete
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </Dialog>
   )
 }
 
