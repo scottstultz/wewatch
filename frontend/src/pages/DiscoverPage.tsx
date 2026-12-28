@@ -6,9 +6,11 @@ import GenreFilter from '../components/GenreFilter'
 import JustWatchAttribution from '../components/JustWatchAttribution'
 import { ProviderBadgeHint, ProviderSetupPointer } from '../components/ProviderBadgeNotice'
 import { PersonSilhouette } from '../components/OverviewCastPanel'
+import UndoSnackbar from '../components/UndoSnackbar'
 import TitleCard, { cardKey } from '../components/TitleCard'
 import type { AddHandler, CardStatus, DismissHandler, OpenHandler, RemoveHandler, ToggleHandler } from '../components/TitleCard'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
+import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
 import { catalogFor } from '../utils/genreCatalog'
 import type { Genre, GenreCatalog, PersonSearchResult, ShelfKind, SuggestionShelf, TitleSearchResponse, TitleType, WatchlistEntryResponse, WatchProvider } from '../types/api'
 
@@ -565,7 +567,7 @@ function DiscoverPage() {
     setDismissedKeys(prev => new Set(prev).add(key))
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current)
     setUndoTarget(title)
-    undoTimerRef.current = window.setTimeout(() => setUndoTarget(null), 6000)
+    undoTimerRef.current = window.setTimeout(() => setUndoTarget(null), UNDO_WINDOW_MS)
     try {
       await api.dismissSuggestion(title.externalId)
     } catch {
@@ -858,16 +860,10 @@ function DiscoverPage() {
         )}
       </section>
 
-      {undoTarget && (
-        <div className="undo-snackbar" role="status">
-          <span className="undo-snackbar-text">
-            We won&rsquo;t suggest &ldquo;{undoTarget.name}&rdquo; again
-          </span>
-          <button className="undo-snackbar-btn" onClick={handleUndoDismiss}>
-            Undo
-          </button>
-        </div>
-      )}
+      <UndoSnackbar
+        message={undoTarget && `We won’t suggest “${undoTarget.name}” again`}
+        onUndo={handleUndoDismiss}
+      />
     </div>
   )
 }

@@ -1833,3 +1833,31 @@ Verified live against the real dev DB, TMDB API and a hand-signed HS256 JWT — 
 drop notice, Apply → `browseByGenre` → real TMDB comedy movies, and a genre + text search scoping to
 Movies. Checked in headless Chrome at 1280×1024 and a true 430×900; jsdom has no layout, so no
 Vitest test sees the panel geometry (#366/#368/#382 convention).
+
+## Undo for destructive actions (#448)
+
+Removing a title from Library and "Mark all unwatched" can be undone for 6 seconds. Both are held
+back in the browser: the page hides the affected data at once, and the request goes out only when
+the undo window closes. There is no restore endpoint, because neither action can be rebuilt after
+the fact. Deleting an entry cascades to its `episode_progress` rows (V6), and a bulk unwatch clears
+every `watched_at`, the latest of which decides the season the show page opens on.
+
+- **The loaded data is never edited while Undo shows.** Library keeps a set of removed ids and the
+  show page keeps a `clearedSeason`, both applied on top of the saved state. Undo and a failed
+  request only lift that, so there is nothing to reconstruct.
+- **Leaving finishes the action.** `useUndoableAction` sends it on unmount, `pagehide` and
+  `visibilitychange` → hidden (the last event iOS reliably fires before closing an app), as well as
+  when a second action starts. A failure after leaving has no page to report to; the title is simply
+  still in Library.
+- **The two requests use `keepalive`, and later reads wait for them** (`heldWriteFetch` in
+  `services/api.ts`). Without the wait, going straight from a show to Library would race the write
+  and show the old progress. The wait is capped at 5 seconds.
+- **A refreshed token is ignored once its session has ended.** Signing out also sends a held
+  action, and its response could otherwise store a new token and sign the user back in. The check
+  uses an in-memory counter in `services/auth.ts`, never the stored token: tabs share storage, so
+  comparing against it would make one tab's refresh stop another tab from refreshing.
+- **Ticking an episode flushes a held clear first.** The toggle endpoint flips whatever is saved, so
+  a tick that arrived before the clear would unwatch the episode.
+
+Discover's "Not interested" shares only the `UndoSnackbar` component. It still saves at once,
+because its undo is a real endpoint (#268).

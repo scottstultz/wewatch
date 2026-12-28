@@ -1382,21 +1382,50 @@ div.people-row-photo {
   background: rgba(248, 113, 113, 0.18);
 }
 
-.undo-snackbar {
+.undo-snackbar-stack {
   position: fixed;
-  bottom: 24px;
+  /* Sit above the sticky mobile nav (~68px + safe-area inset), like .flip-fab */
+  bottom: calc(68px + env(safe-area-inset-bottom) + 16px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(90vw, 420px);
+}
+
+/* Library: clear the dice button too (60px + a 16px gap) */
+.flip-fab ~ .undo-snackbar-stack {
+  bottom: calc(68px + env(safe-area-inset-bottom) + 92px);
+}
+
+@media (min-width: 1024px) {
+  /* No bottom nav on desktop, and the dice button is well to the right */
+  .undo-snackbar-stack,
+  .flip-fab ~ .undo-snackbar-stack {
+    bottom: 24px;
+  }
+}
+
+.undo-snackbar {
+  display: flex;
   align-items: center;
   gap: 14px;
-  max-width: min(90vw, 420px);
+  max-width: 100%;
   padding: 10px 16px;
   border: 1px solid rgba(148, 163, 184, 0.3);
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.97);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.undo-snackbar-error {
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
+  font-size: 0.85rem;
 }
 
 .undo-snackbar-text {

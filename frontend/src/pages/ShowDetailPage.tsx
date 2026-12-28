@@ -7,8 +7,10 @@ import StatusBadge from '../components/StatusBadge'
 import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
 import ThumbsRating from '../components/ThumbsRating'
 import TitleCard, { cardKey } from '../components/TitleCard'
+import UndoSnackbar from '../components/UndoSnackbar'
 import WhereToWatch from '../components/WhereToWatch'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
+import { useUndoableAction } from '../hooks/useUndoableAction'
 import { formatYear } from '../utils/formatYear'
 import type {
   EpisodeDetail,
@@ -23,6 +25,10 @@ import type {
 
 function progressKey(season: number, episode: number) {
   return `s${season}e${episode}`
+}
+
+function withSeasonCleared(p: EpisodeProgress, season: number | null): EpisodeProgress {
+  return p.seasonNumber === season ? { ...p, watched: false, watchedAt: null } : p
 }
 
 function formatAirDate(dateStr: string | null): string | null {
@@ -71,8 +77,20 @@ function ShowDetailPage() {
   const [seasons, setSeasons] = useState<SeasonSummary[]>([])
   const [activeSeason, setActiveSeason] = useState<number | null>(null)
   const [episodes, setEpisodes] = useState<EpisodeDetail[]>([])
-  const [progress, setProgress] = useState<Map<string, EpisodeProgress>>(new Map())
-  const [allProgress, setAllProgress] = useState<EpisodeProgress[]>([])
+  const [savedProgress, setProgress] = useState<Map<string, EpisodeProgress>>(new Map())
+  const [savedAllProgress, setAllProgress] = useState<EpisodeProgress[]>([])
+  // The season shown as unwatched before that is saved (#448). Applied on top of
+  // the saved progress, so Undo or a failure only has to lift it.
+  const [clearedSeason, setClearedSeason] = useState<number | null>(null)
+  const progress = useMemo(
+    () => new Map([...savedProgress].map(([key, p]) => [key, withSeasonCleared(p, clearedSeason)])),
+    [savedProgress, clearedSeason],
+  )
+  const allProgress = useMemo(
+    () => savedAllProgress.map(p => withSeasonCleared(p, clearedSeason)),
+    [savedAllProgress, clearedSeason],
+  )
+  const { message: undoMessage, error: undoError, start: startUndoable, undo, flush } = useUndoableAction()
 
   // "More Like This" (#363) — the #358 tab, second consumer. Lazily fetched
   // only when the user opens the tab; held in state so toggling doesn't refetch.
@@ -328,6 +346,12 @@ function ShowDetailPage() {
     return count
   }, [progress])
 
+  // Only the bulk actions that would change something are offered (#448)
+  const airedEpisodes = episodes.filter(ep => !isFutureDate(ep.airDate))
+  const canMarkSeasonWatched = airedEpisodes.some(
+    ep => activeSeason != null && !progress.get(progressKey(activeSeason, ep.episodeNumber))?.watched,
+  )
+
   // ── Toggle episode ─────────────────────────────────────────
 
   async function handleToggle(seasonNumber: number, episodeNumber: number) {
@@ -336,8 +360,19 @@ function ShowDetailPage() {
     const prev = progress.get(key)
     const wasWatched = prev?.watched ?? false
 
-    // Optimistic update
     setTogglingEpisodes(s => new Set(s).add(key))
+    // The server flips whatever it has saved, so a held "Mark all unwatched"
+    // must land first. If it fails, this tick no longer means what it said.
+    if (!(await flush())) {
+      setTogglingEpisodes(s => {
+        const next = new Set(s)
+        next.delete(key)
+        return next
+      })
+      return
+    }
+
+    // Optimistic update
     setProgress(map => {
       const next = new Map(map)
       if (prev) {
@@ -453,15 +488,13 @@ function ShowDetailPage() {
 
   // ── Bulk mark season ───────────────────────────────────────
 
-  async function handleBulkMark(watched: boolean) {
+  async function handleMarkSeasonWatched() {
     if (!watchlistId || !entry || activeSeason == null) return
     setIsBulkMarking(true)
     try {
       // Unaired episodes can't be marked watched (the backend rejects them too)
-      const epNumbers = episodes
-        .filter(ep => !watched || !isFutureDate(ep.airDate))
-        .map(ep => ep.episodeNumber)
-      await api.bulkMarkSeason(watchlistId, entry.id, activeSeason, watched, epNumbers)
+      const epNumbers = airedEpisodes.map(ep => ep.episodeNumber)
+      await api.bulkMarkSeason(watchlistId, entry.id, activeSeason, true, epNumbers)
       // Re-fetch progress for this season and the overall progress
       const [seasonProg, allProg] = await Promise.all([
         api.getEpisodeProgress(watchlistId, entry.id, activeSeason),
@@ -478,6 +511,29 @@ function ShowDetailPage() {
     } finally {
       setIsBulkMarking(false)
     }
+  }
+
+  // Held back until Undo closes (#448): saving at once would lose each episode's
+  // original watchedAt, which decides the season this page opens on.
+  function handleMarkSeasonUnwatched() {
+    if (!watchlistId || !entry || activeSeason == null) return
+    const season = activeSeason
+    const seasonName = seasons.find(s => s.seasonNumber === season)?.name ?? 'season'
+    const epNumbers = episodes.map(ep => ep.episodeNumber)
+    // Another season may have been cleared while this one was being saved
+    const stopHiding = () => setClearedSeason(prev => (prev === season ? null : prev))
+    startUndoable({
+      message: `Marked ${seasonName} unwatched`,
+      errorMessage: `Couldn’t mark ${seasonName} unwatched. Please try again.`,
+      commit: () => api.bulkMarkSeason(watchlistId, entry.id, season, false, epNumbers),
+      revert: stopHiding,
+      onCommitted: () => {
+        setProgress(map => new Map([...map].map(([key, p]) => [key, withSeasonCleared(p, season)])))
+        setAllProgress(all => all.map(p => withSeasonCleared(p, season)))
+        stopHiding()
+      },
+    })
+    setClearedSeason(season)
   }
 
   // ── Render ─────────────────────────────────────────────────
@@ -633,7 +689,10 @@ function ShowDetailPage() {
               <select
                 className="season-select"
                 value={activeSeason ?? ''}
-                onChange={e => setActiveSeason(Number(e.target.value))}
+                onChange={e => {
+                  void flush()
+                  setActiveSeason(Number(e.target.value))
+                }}
                 aria-label="Select season"
               >
                 {seasons.map(s => (
@@ -648,20 +707,26 @@ function ShowDetailPage() {
           {/* Bulk actions */}
           {canEdit && activeSeasonData && (
             <div className="bulk-season-actions">
-              <button
-                className="bulk-season-btn"
-                disabled={isBulkMarking || isLoadingEpisodes}
-                onClick={() => handleBulkMark(true)}
-              >
-                {isBulkMarking ? 'Updating...' : 'Mark all watched'}
-              </button>
-              <button
-                className="bulk-season-btn bulk-season-btn-secondary"
-                disabled={isBulkMarking || isLoadingEpisodes}
-                onClick={() => handleBulkMark(false)}
-              >
-                {isBulkMarking ? 'Updating...' : 'Mark all unwatched'}
-              </button>
+              {!isLoadingEpisodes && canMarkSeasonWatched && (
+                // Disabled while Undo shows: it can land right where "Mark all
+                // unwatched" was, and a double tap would replace the original dates
+                <button
+                  className="bulk-season-btn"
+                  disabled={isBulkMarking || clearedSeason === activeSeason}
+                  onClick={handleMarkSeasonWatched}
+                >
+                  {isBulkMarking ? 'Updating...' : 'Mark all watched'}
+                </button>
+              )}
+              {!isLoadingEpisodes && seasonWatchedCount > 0 && (
+                <button
+                  className="bulk-season-btn bulk-season-btn-secondary"
+                  disabled={isBulkMarking}
+                  onClick={handleMarkSeasonUnwatched}
+                >
+                  Mark all unwatched
+                </button>
+              )}
               {!isLoadingEpisodes && (
                 <span className="bulk-season-count">
                   {seasonWatchedCount} / {episodes.length} watched
@@ -723,6 +788,8 @@ function ShowDetailPage() {
       )}
 
       {error && <p className="search-status search-status-error">{error}</p>}
+
+      <UndoSnackbar message={undoMessage} onUndo={undo} error={undoError} />
     </div>
   )
 }

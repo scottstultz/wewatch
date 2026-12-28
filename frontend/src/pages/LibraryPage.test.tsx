@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import LibraryPage from './LibraryPage'
+import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
 import type { GenreCatalog, TitleRating, WatchlistEntryResponse, WatchlistResponse } from '../types/api'
@@ -13,6 +14,7 @@ const mockApi = {
   getWatchlistEntries: vi.fn(),
   rateTitle: vi.fn(),
   clearTitleRating: vi.fn(),
+  removeFromWatchlist: vi.fn(),
   getGenres: vi.fn(),
   // The dice modal calls this on open (#359). A missing method throws synchronously inside
   // its effect and takes the whole render down, the same way an absent getGenres did in #382.
@@ -527,5 +529,121 @@ describe('LibraryPage card status (#442)', () => {
 
     expect(card.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
     expect(card.getByRole('button', { name: 'Thumbs up — more like this' })).toBeInTheDocument()
+  })
+})
+
+describe('LibraryPage undo a removal (#448)', () => {
+  const severance = makeEntry(null, {
+    id: 12,
+    name: 'Severance',
+    type: 'TV',
+    genreIds: [18],
+    episodeProgress: {
+      watchedCount: 3, lastWatchedSeason: 1, lastWatchedEpisode: 3, nextSeason: 1, nextEpisode: 4,
+      nextEpisodeName: null, nextAirDate: null, nextRuntimeMinutes: null, showStatus: null,
+    },
+  })
+  const matrix = makeEntry(null)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockApi.removeFromWatchlist.mockResolvedValue(undefined)
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  async function renderTwo() {
+    mockApi.getWatchlistEntries.mockResolvedValue([matrix, severance])
+    const view = render(
+      <MemoryRouter initialEntries={['/library?status=ALL']}>
+        <WatchlistProvider>
+          <LibraryPage />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+    // Flush the watchlist + entries promise chains without real timers
+    await act(async () => {})
+    await act(async () => {})
+    return view
+  }
+
+  const card = (name: string) => within(screen.getByText(name).closest('article')!)
+  const remove = (name: string) => fireEvent.click(card(name).getByRole('button', { name: 'Remove' }))
+
+  it('hides the card and offers Undo without deleting anything yet', async () => {
+    await renderTwo()
+
+    remove('Severance')
+
+    expect(screen.queryByText('Severance')).not.toBeInTheDocument()
+    expect(screen.getByText('The Matrix')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Removed Severance')
+    expect(mockApi.removeFromWatchlist).not.toHaveBeenCalled()
+  })
+
+  it('brings the card back with its status and progress on Undo', async () => {
+    await renderTwo()
+    remove('Severance')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS * 2))
+
+    expect(card('Severance').getByText('Watching')).toBeInTheDocument()
+    expect(card('Severance').getByText('Up next: S1 E4')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(mockApi.removeFromWatchlist).not.toHaveBeenCalled()
+  })
+
+  it('deletes the entry once the undo window closes', async () => {
+    await renderTwo()
+    remove('Severance')
+
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS))
+
+    expect(mockApi.removeFromWatchlist).toHaveBeenCalledExactlyOnceWith(1, 12)
+    expect(screen.queryByText('Severance')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('brings the card back and shows an error when the removal fails', async () => {
+    mockApi.removeFromWatchlist.mockRejectedValue(new Error('network down'))
+    await renderTwo()
+    remove('Severance')
+
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t remove Severance')
+    expect(card('Severance').getByRole('button', { name: 'Remove' })).toBeEnabled()
+  })
+
+  it('finishes the removal when leaving the page', async () => {
+    const { unmount } = await renderTwo()
+    remove('Severance')
+
+    unmount()
+
+    expect(mockApi.removeFromWatchlist).toHaveBeenCalledExactlyOnceWith(1, 12)
+  })
+
+  it('finishes the removal on the original list when switching lists', async () => {
+    mockApi.getWatchlists.mockResolvedValue([watchlist, { ...watchlist, id: 2, name: 'Other List', isDefault: false }])
+    await renderTwo()
+    remove('Severance')
+
+    fireEvent.click(screen.getByRole('button', { name: /My List/ }))
+    await act(async () => { fireEvent.click(screen.getByText('Other List')) })
+
+    expect(mockApi.getWatchlistEntries).toHaveBeenLastCalledWith(2)
+    expect(mockApi.removeFromWatchlist).toHaveBeenCalledExactlyOnceWith(1, 12)
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  })
+
+  it('stops offering the hidden title’s genre', async () => {
+    mockApi.getGenres.mockResolvedValue({ movie: [], tv: [{ id: 18, name: 'Drama' }] })
+    await renderTwo()
+    expect(screen.getByRole('button', { name: /genre/i })).toBeInTheDocument()
+
+    remove('Severance')
+
+    expect(screen.queryByRole('button', { name: /genre/i })).not.toBeInTheDocument()
   })
 })
