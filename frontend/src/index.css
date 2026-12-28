@@ -1944,19 +1944,39 @@ div.people-row-photo {
   color: #e2e8f0;
 }
 
-/* ── List manage modal ─────────────────────────────────────── */
+/* ── Dialog (#453) ─────────────────────────────────────────── */
 
-.list-manage-overlay {
+/* The <dialog> is the full-screen backdrop and its child is the visible panel, so a tap
+   outside the panel lands on the dialog itself. Most of this undoes the browser's own
+   dialog box: its size limits, margin, border, background and text color. */
+.dialog-overlay {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: none;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  color: inherit;
+}
+
+/* Only while open, or this would override the browser's display: none */
+.dialog-overlay[open] {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(4px);
-  padding: 16px;
 }
+
+/* .dialog-overlay already dims the page */
+.dialog-overlay::backdrop {
+  background: none;
+}
+
+/* ── List manage modal ─────────────────────────────────────── */
 
 .list-manage-modal {
   position: relative;
@@ -1993,6 +2013,7 @@ div.people-row-photo {
   color: #f8fafc;
   font-size: 1.125rem;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .list-manage-section {
@@ -2162,6 +2183,24 @@ div.people-row-photo {
 .watchlist-delete-btn:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.list-delete-warning {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.list-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.list-delete-actions .watchlist-delete-btn {
+  margin-top: 0;
 }
 
 /* ── Discover watchlist picker ───────────────────────────────── */
@@ -2525,18 +2564,6 @@ div.people-row-photo {
   }
 }
 
-.flip-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(4px);
-  padding: 16px;
-}
-
 .flip-modal {
   position: relative;
   width: 100%;
@@ -2559,7 +2586,7 @@ div.people-row-photo {
   overflow: hidden;
   /* The settled states — nothing fits, a failed check, an empty side of the toggle —
      legitimately render a one-line body. Without a floor the modal collapses around its
-     own centre (.flip-overlay centres it), dropping the slider out from under the
+     own centre (.dialog-overlay centres it), dropping the slider out from under the
      pointer mid-drag (#368). Capped in px so a tall desktop viewport doesn't turn a
      four-title list into a mostly-empty box. */
   min-height: min(60vh, 420px);
