@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ProviderBadgeHint, ProviderSetupPointer } from '../components/ProviderBadgeNotice'
 import { useApi, useAuth } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
@@ -16,6 +16,7 @@ import { useCanEdit } from '../hooks/useCanEdit'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { formatUpcomingDate } from '../utils/episodeLabels'
 import { mergeGenreCatalog, presentGenres } from '../utils/genreCatalog'
+import { entryLink } from '../utils/titleLinks'
 import type { GenreCatalog, TitleRating, WatchlistEntryResponse, WatchProvider, WatchStatus } from '../types/api'
 
 const STATUS_TABS: { value: WatchStatus | 'ALL'; label: string }[] = [
@@ -215,28 +216,10 @@ function LibraryPage() {
     m => m.userId === user?.id && m.role === 'OWNER'
   )
 
+  // For the dice modal; the cards themselves are links
   function openEntry(entry: WatchlistEntryResponse) {
-    if (entry.type === 'TV') {
-      navigate(`/library/${entry.id}?wl=${selectedWatchlistId}&status=${activeTab}`)
-    } else if (entry.type === 'MOVIE') {
-      navigate(
-        `/title/movie/${entry.externalSource}/${entry.externalId}`,
-        {
-          state: {
-            title: {
-              externalId: entry.externalId,
-              externalSource: entry.externalSource,
-              type: entry.type,
-              name: entry.name ?? '',
-              overview: null,
-              releaseDate: null,
-              posterUrl: entry.posterUrl,
-            },
-            fromLibrary: activeTab,
-          },
-        },
-      )
-    }
+    const link = entryLink(entry, selectedWatchlistId, activeTab)
+    if (link) navigate(link.to, { state: link.state })
   }
 
   // Genre filter (#382). Options come from the loaded entries, so only genres actually on
@@ -424,29 +407,23 @@ function LibraryPage() {
           <div className="title-grid">
             {visible.map(entry => {
               const isTv = entry.type === 'TV'
-              const clickable = entry.type === 'TV' || entry.type === 'MOVIE'
+              const link = entryLink(entry, selectedWatchlistId, activeTab)
               // Availability badges (#392), capped at 3 like Discover's TitleCard
               const badgeProviders = (providersById ? entry.providerIds : [])
                 .map(id => providersById?.get(id))
                 .filter((p): p is WatchProvider => p != null)
                 .slice(0, 3)
               return (
-                <article key={entry.id} className={`title-card${isTv ? ' title-card-tv' : ''}`}>
+                <article key={entry.id} className={`title-card${link ? ' title-card-clickable' : ''}${isTv ? ' title-card-tv' : ''}`}>
                   {entry.posterUrl ? (
                     <img
                       className="title-poster"
                       src={entry.posterUrl}
                       alt={entry.name ?? undefined}
                       loading="lazy"
-                      onClick={clickable ? () => openEntry(entry) : undefined}
-                      style={clickable ? { cursor: 'pointer' } : undefined}
                     />
                   ) : (
-                    <div
-                      className="title-poster title-poster-empty"
-                      onClick={clickable ? () => openEntry(entry) : undefined}
-                      style={clickable ? { cursor: 'pointer' } : undefined}
-                    />
+                    <div className="title-poster title-poster-empty" />
                   )}
                   {badgeProviders.length > 0 && (
                     <div className="provider-badge-row" aria-label="Streaming on your services">
@@ -459,17 +436,16 @@ function LibraryPage() {
                     <span className="title-type-badge">
                       {entry.type === 'MOVIE' ? 'Movie' : entry.type === 'TV' ? 'TV Show' : ''}
                     </span>
-                    <p className="title-name">{entry.name}</p>
-                    {isTv && (
+                    <p className="title-name">
+                      {link ? <Link className="title-link" {...link}>{entry.name}</Link> : entry.name}
+                    </p>
+                    {isTv && link && (
                       <>
-                        <button
-                          className="title-episodes-link"
-                          onClick={() => openEntry(entry)}
-                        >
+                        <Link className="title-episodes-link" {...link}>
                           {entry.episodeProgress
                             ? episodeProgressLabel(entry.episodeProgress)
                             : 'Episodes'}
-                        </button>
+                        </Link>
                         {entry.episodeProgress?.nextAirDate != null && isFutureDate(entry.episodeProgress.nextAirDate) && (
                           <span className="title-upcoming-date">
                             Airs {formatUpcomingDate(entry.episodeProgress.nextAirDate)}

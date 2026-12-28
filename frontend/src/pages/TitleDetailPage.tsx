@@ -215,13 +215,6 @@ function TitleDetailPage() {
     }
   }
 
-  function openTitle(title: TitleSearchResponse) {
-    navigate(
-      `/title/${title.type.toLowerCase()}/${title.externalSource}/${title.externalId}`,
-      { state: { title } },
-    )
-  }
-
   // The tab body is always passed to the panel so the tab is present (lazy) —
   // the fetch fires only when it's opened. Gated on `seeded` per #305.
   function renderMoreLikeThis() {
@@ -243,7 +236,6 @@ function TitleDetailPage() {
             onAdd={handleAddToWatchlist}
             onChangeStatus={handleCardChangeStatus}
             onTogglePicker={togglePicker}
-            onOpen={openTitle}
             onRemove={handleRemove}
           />
         ))}

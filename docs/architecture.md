@@ -1861,3 +1861,22 @@ every `watched_at`, the latest of which decides the season the show page opens o
 
 Discover's "Not interested" shares only the `UndoSnackbar` component. It still saves at once,
 because its undo is a real endpoint (#268).
+
+## Title cards open from links (#451)
+
+Every title on Discover, Library, Home, person pages and "More Like This" opens from a `<Link>` on
+its name. `utils/titleLinks.ts` builds the address and navigation state: `titleLink` for a search or
+suggestion title, `entryLink` for a watchlist entry. Only the dice modal navigates from code.
+
+The link is stretched over its card by `.title-link::after`, so a tap on the poster still opens the
+title while no control sits inside another. Three traps:
+
+⚠️ **A new control on a card must be raised above the link**, with a position and a `z-index`, or taps
+on it open the title. Raise the whole row, as `.title-action-row` does, so a near miss does nothing.
+
+⚠️ **Never position `.title-name`**, or the link shrinks to the text. The card is the positioned parent.
+
+⚠️ **The link covers what is under it, so tooltips there never show.** The full role on a filmography
+tile (#401) is therefore the link's own `title`.
+
+jsdom has no layout, so it can't show any of this; check with `elementFromPoint` in a real browser.

@@ -40,10 +40,7 @@ function StatusPicker({ current, disabled, onSelect, onRemove, onDismiss }: Stat
   }, [onDismiss])
 
   return (
-    <div
-      className={`discover-status-picker${onDismiss ? ' discover-status-picker-dismissible' : ''}`}
-      onClick={(e) => e.stopPropagation()}
-    >
+    <div className={`discover-status-picker${onDismiss ? ' discover-status-picker-dismissible' : ''}`}>
       {/* A backdrop rather than a document mousedown listener: collapsing moves the
           content below, so the same tap could otherwise land on the wrong control. */}
       {onDismiss && (
@@ -59,7 +56,7 @@ function StatusPicker({ current, disabled, onSelect, onRemove, onDismiss }: Stat
           key={status}
           className={`discover-status-option ${OPTION_CLASSES[status]}${current === status ? ' discover-status-option-current' : ''}`}
           disabled={disabled}
-          onClick={(e) => { e.stopPropagation(); onSelect(status) }}
+          onClick={() => onSelect(status)}
         >
           {current === status ? '✓ ' : ''}{STATUS_LABELS[status]}
         </button>
@@ -68,7 +65,7 @@ function StatusPicker({ current, disabled, onSelect, onRemove, onDismiss }: Stat
         <button
           className="discover-status-option discover-status-option-remove"
           disabled={disabled}
-          onClick={(e) => { e.stopPropagation(); onRemove() }}
+          onClick={onRemove}
         >
           Remove from list
         </button>

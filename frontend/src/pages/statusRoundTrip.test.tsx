@@ -54,7 +54,6 @@ function makeEntry(overrides: Partial<WatchlistEntryResponse>): WatchlistEntryRe
     externalSource: 'tmdb',
     name: 'Game of Thrones',
     type: 'TV',
-    // A poster gives the test something to click: a movie card has no other way in.
     posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
     status: 'WATCHING',
     addedAt: '2026-01-01T00:00:00Z',
@@ -128,7 +127,7 @@ describe('changing status from a details page (#442)', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(await screen.findByRole('img', { name: original.name! }))
+    fireEvent.click(await screen.findByRole('link', { name: original.name! }))
     // Wait for the details page, so this can't match a pill on the Library card.
     await screen.findByRole('button', { name: 'Back to Library' })
     fireEvent.click(await screen.findByRole('button', { name: 'Status: Watching. Tap to change.' }))

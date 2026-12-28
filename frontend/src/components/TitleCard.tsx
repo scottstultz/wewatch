@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom'
 import StatusBadge from './StatusBadge'
 import StatusPicker, { STATUS_LABELS } from './StatusPicker'
 import { formatYear } from '../utils/formatYear'
+import { titleLink } from '../utils/titleLinks'
 import type { TitleSearchResponse, WatchProvider, WatchStatus } from '../types/api'
 
 export type AddHandler = (title: TitleSearchResponse, status: WatchStatus) => void
@@ -26,7 +28,8 @@ interface TitleCardProps {
   onAdd: AddHandler
   onChangeStatus: AddHandler
   onTogglePicker: ToggleHandler
-  onOpen: OpenHandler
+  // Runs as the link is followed; Discover saves its scroll position here (#241)
+  onOpen?: OpenHandler
   onRemove: RemoveHandler
   // Only suggestion tiles get the "Not interested" affordance (#268); search
   // results have no dismiss concept, so the prop is absent there
@@ -45,23 +48,11 @@ function TitleCard({ title, status, isPicking, canEdit, onAdd, onChangeStatus, o
     .slice(0, 3)
   const year = formatYear(title.releaseDate)
   return (
-    <article
-      className="title-card title-card-clickable"
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpen(title)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onOpen(title)
-        }
-      }}
-      aria-label={`View details for ${title.name}`}
-    >
+    <article className="title-card title-card-clickable">
       {onDismiss && (
         <button
           className="title-dismiss-btn"
-          onClick={(e) => { e.stopPropagation(); onDismiss(title) }}
+          onClick={() => onDismiss(title)}
           aria-label={`Not interested in ${title.name}`}
           title="Not interested"
         >
@@ -84,12 +75,23 @@ function TitleCard({ title, status, isPicking, canEdit, onAdd, onChangeStatus, o
         <span className="title-type-badge">
           {title.type === 'MOVIE' ? 'Movie' : 'TV Show'}
         </span>
-        <p className="title-name">{title.name}</p>
+        <p className="title-name">
+          {/* Stretched over the whole card in index.css (#451), so it also carries
+              the full role: the role line below is covered and can't be hovered */}
+          <Link
+            className="title-link"
+            {...titleLink(title)}
+            onClick={onOpen && (() => onOpen(title))}
+            title={title.character || undefined}
+          >
+            {title.name}
+          </Link>
+        </p>
         {year && <p className="title-year">{year}</p>}
         {/* Only a person's filmography sends this (#401); absent everywhere else,
             and blank on the credits TMDB hasn't detailed — render nothing, not a gap */}
         {title.character && (
-          <p className="title-role" title={title.character}>{title.character}</p>
+          <p className="title-role">{title.character}</p>
         )}
         {!canEdit ? (
           addedStatus && <StatusBadge status={addedStatus} />
@@ -104,7 +106,7 @@ function TitleCard({ title, status, isPicking, canEdit, onAdd, onChangeStatus, o
             <div className="discover-action-row">
               <button
                 className="discover-added-chip"
-                onClick={(e) => { e.stopPropagation(); onTogglePicker(title) }}
+                onClick={() => onTogglePicker(title)}
                 aria-label={`Status: ${STATUS_LABELS[addedStatus]}. Tap to change.`}
               >
                 <span className="discover-round-btn discover-round-btn-added" aria-hidden="true">✓</span>
@@ -117,7 +119,7 @@ function TitleCard({ title, status, isPicking, canEdit, onAdd, onChangeStatus, o
             <button
               className={`discover-round-btn discover-round-btn-add${status === 'error' ? ' discover-round-btn-error' : ''}`}
               disabled={status === 'loading'}
-              onClick={(e) => { e.stopPropagation(); onAdd(title, 'WANT_TO_WATCH') }}
+              onClick={() => onAdd(title, 'WANT_TO_WATCH')}
               aria-label={status === 'error' ? 'Retry adding to watchlist' : 'Add to watchlist'}
             >
               {status === 'loading' ? '…' : (
