@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
+import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import GenreFilter from '../components/GenreFilter'
@@ -131,7 +131,6 @@ function DiscoverPage() {
   const api = useApi()
   const { watchlists, selectedWatchlistId, selectWatchlist } = useWatchlists()
   const canEdit = useCanEdit(selectedWatchlistId)
-  const navigate = useNavigate()
   const navigationType = useNavigationType()
   // Search query lives in the URL (?q=) so back-navigation and refresh restore it
   // (#241). Genre browsing (#384) puts ?genres= and ?medium= there for the same reason.
@@ -559,12 +558,8 @@ function DiscoverPage() {
     }
   }
 
-  function openTitle(title: TitleSearchResponse) {
+  function saveScroll() {
     sessionStorage.setItem(SCROLL_STORAGE_KEY, String(window.scrollY))
-    navigate(
-      `/title/${title.type.toLowerCase()}/${title.externalSource}/${title.externalId}`,
-      { state: { title } },
-    )
   }
 
   async function handleDismiss(title: TitleSearchResponse) {
@@ -737,7 +732,7 @@ function DiscoverPage() {
                     onAdd={handleAddToWatchlist}
                     onChangeStatus={handleChangeStatus}
                     onTogglePicker={togglePicker}
-                    onOpen={openTitle}
+                    onOpen={saveScroll}
                     onRemove={handleRemove}
                   />
                 ))}
@@ -787,7 +782,7 @@ function DiscoverPage() {
                       onAdd={handleAddToWatchlist}
                       onChangeStatus={handleChangeStatus}
                       onTogglePicker={togglePicker}
-                      onOpen={openTitle}
+                      onOpen={saveScroll}
                       onRemove={handleRemove}
                       providersById={providersById ?? undefined}
                     />
@@ -850,7 +845,7 @@ function DiscoverPage() {
                       onAdd={handleAddToWatchlist}
                       onChangeStatus={handleChangeStatus}
                       onTogglePicker={togglePicker}
-                      onOpen={openTitle}
+                      onOpen={saveScroll}
                       onRemove={handleRemove}
                       onDismiss={handleDismiss}
                       providersById={providersById ?? undefined}

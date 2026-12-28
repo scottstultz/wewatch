@@ -734,7 +734,32 @@ a {
   transform: translateY(-2px);
 }
 
-.title-card-clickable:focus-visible {
+/* The title's link, stretched over its card or row (#451) so a tap anywhere opens
+   it while the buttons stay outside the link. The container must be positioned,
+   and .title-name must not be, or the link shrinks to the text. */
+.title-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* Controls sit above the stretched link. Whole rows, not single buttons, so a near
+   miss on Remove doesn't open the title. */
+.title-card .discover-action-row,
+.title-card .discover-status-picker,
+.title-card .title-action-row,
+.title-card .title-episodes-link {
+  position: relative;
+  z-index: 1;
+}
+
+/* Drawn around the card, since .title-name on a Home row would clip it */
+.title-link:focus-visible {
+  outline: none;
+}
+
+.title-card-clickable:has(.title-link:focus-visible),
+.title-row-clickable:has(.title-link:focus-visible) {
   outline: 2px solid #60a5fa;
   outline-offset: 2px;
 }
@@ -1636,6 +1661,7 @@ div.people-row-photo {
 }
 
 .title-row-clickable {
+  position: relative;
   cursor: pointer;
   border-radius: 6px;
   padding: 4px;
@@ -2415,14 +2441,10 @@ div.people-row-photo {
 /* Episodes link on Library cards */
 
 .title-episodes-link {
-  background: none;
-  border: none;
+  align-self: flex-start;
   color: #7dd3fc;
   font-size: 0.75rem;
-  cursor: pointer;
-  padding: 0;
   margin-top: 2px;
-  text-align: left;
 }
 
 .title-episodes-link:hover {
@@ -2919,7 +2941,6 @@ div.people-row-photo {
   position: absolute;
   top: 6px;
   left: 6px;
-  z-index: 1;
   display: flex;
   gap: 4px;
 }

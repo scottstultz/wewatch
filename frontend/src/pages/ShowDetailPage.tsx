@@ -209,15 +209,6 @@ function ShowDetailPage() {
   // Stable identity matters: the panel's trigger effect lists this in its deps.
   const showMoreLikeThis = useCallback(() => setRecsRequested(true), [])
 
-  function openTitle(title: TitleSearchResponse) {
-    // No fromLibrary state: the target's back button falls through to
-    // navigate(-1) and returns here rather than skipping to the Library list.
-    navigate(
-      `/title/${title.type.toLowerCase()}/${title.externalSource}/${title.externalId}`,
-      { state: { title } },
-    )
-  }
-
   // Always passed to the panel so the tab is present; the fetch fires only when
   // it's opened. An empty result shows a caption rather than hiding the tab — a
   // lazy tab can't hide without a non-lazy probe (#358).
@@ -240,7 +231,6 @@ function ShowDetailPage() {
             onAdd={handleAddToWatchlist}
             onChangeStatus={handleCardChangeStatus}
             onTogglePicker={togglePicker}
-            onOpen={openTitle}
             onRemove={handleRemove}
           />
         ))}

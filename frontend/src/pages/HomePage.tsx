@@ -1,27 +1,23 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useReturningNotifications } from '../contexts/ReturningNotificationsContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import { formatEpisodeCode, formatUpcomingDate } from '../utils/episodeLabels'
+import { entryLink } from '../utils/titleLinks'
 import type { ReturningEpisode, WatchlistEntryResponse } from '../types/api'
 
 interface TileRowProps {
   entry: WatchlistEntryResponse
-  onClick: () => void
+  watchlistId: number | null
   showStatusBadge?: boolean
   subtitle?: string
 }
 
-function TileRow({ entry, onClick, showStatusBadge, subtitle }: TileRowProps) {
+function TileRow({ entry, watchlistId, showStatusBadge, subtitle }: TileRowProps) {
+  const link = entryLink(entry, watchlistId)
   return (
-    <li
-      className="title-row title-row-clickable"
-      onClick={onClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
-    >
+    <li className={`title-row${link ? ' title-row-clickable' : ''}`}>
       {entry.posterUrl ? (
         <img className="title-row-poster" src={entry.posterUrl} alt={entry.name ?? undefined} loading="lazy" />
       ) : (
@@ -31,7 +27,9 @@ function TileRow({ entry, onClick, showStatusBadge, subtitle }: TileRowProps) {
         <span className="title-type-badge">
           {entry.type === 'MOVIE' ? 'Movie' : entry.type === 'TV' ? 'TV Show' : ''}
         </span>
-        <p className="title-name">{entry.name}</p>
+        <p className="title-name">
+          {link ? <Link className="title-link" {...link}>{entry.name}</Link> : entry.name}
+        </p>
         {subtitle && <span className="title-row-subtitle">{subtitle}</span>}
         {showStatusBadge && (
           <span className={`title-status-badge${entry.status === 'WATCHING' ? ' title-status-badge-watching' : entry.status === 'WATCHED' ? ' title-status-badge-watched' : ''}`}>
@@ -45,11 +43,10 @@ function TileRow({ entry, onClick, showStatusBadge, subtitle }: TileRowProps) {
 
 function HomePage() {
   const api = useApi()
-  const { selectedWatchlist } = useWatchlists()
+  const { selectedWatchlist, selectedWatchlistId } = useWatchlists()
   // "Returning this week" data (and its fault tolerance) lives in the provider now, so the nav
   // badge and this panel share one fetch. markAllSeen clears the badge once the panel is viewed.
   const { returning, markAllSeen } = useReturningNotifications()
-  const navigate = useNavigate()
   const [entries, setEntries] = useState<WatchlistEntryResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -95,14 +92,6 @@ function HomePage() {
 
   const statValue = (n: number) => isLoading ? '–' : String(n)
 
-  function handleTileClick(entry: WatchlistEntryResponse) {
-    if (entry.type === 'TV' && selectedWatchlist) {
-      navigate(`/library/${entry.id}?wl=${selectedWatchlist.id}`)
-    } else {
-      navigate(`/library?status=${entry.status}`)
-    }
-  }
-
   return (
     <div className="page">
       <section className="hero-panel">
@@ -138,7 +127,7 @@ function HomePage() {
                 <TileRow
                   key={episode.entryId}
                   entry={entry}
-                  onClick={() => handleTileClick(entry)}
+                  watchlistId={selectedWatchlistId}
                   subtitle={`${formatEpisodeCode(episode.seasonNumber, episode.episodeNumber)} · ${formatUpcomingDate(episode.airDate)}`}
                 />
               ))}
@@ -155,7 +144,7 @@ function HomePage() {
           ) : (
             <ul className="title-row-list">
               {continueWatching.map(entry => (
-                <TileRow key={entry.id} entry={entry} onClick={() => handleTileClick(entry)} />
+                <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId} />
               ))}
             </ul>
           )}
@@ -170,7 +159,7 @@ function HomePage() {
           ) : (
             <ul className="title-row-list">
               {recentlyAdded.map(entry => (
-                <TileRow key={entry.id} entry={entry} onClick={() => handleTileClick(entry)} showStatusBadge />
+                <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId} showStatusBadge />
               ))}
             </ul>
           )}

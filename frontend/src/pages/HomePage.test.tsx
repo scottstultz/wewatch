@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import HomePage from './HomePage'
+import { nestedInteractive } from '../test/nestedInteractive'
 import { ReturningNotificationsProvider, useReturningNotifications } from '../contexts/ReturningNotificationsContext'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
 import { getSeenReturning } from '../services/returningSeenStorage'
@@ -20,12 +21,6 @@ const mockApi = {
 vi.mock('../contexts/AuthContext', async importOriginal => ({
   ...(await importOriginal<typeof import('../contexts/AuthContext')>()),
   useApi: () => mockApi as unknown as ApiClient,
-}))
-
-const mockNavigate = vi.fn()
-vi.mock('react-router-dom', async importOriginal => ({
-  ...(await importOriginal<typeof import('react-router-dom')>()),
-  useNavigate: () => mockNavigate,
 }))
 
 const watchlist: WatchlistResponse = {
@@ -131,17 +126,14 @@ describe('HomePage — Returning this week (#321)', () => {
     expect(screen.queryByText('Failed to load watchlist data.')).not.toBeInTheDocument()
   })
 
-  it('opens the show when a returning row is clicked', async () => {
+  it('links a returning row to the show', async () => {
     mockApi.getReturningEpisodes.mockResolvedValue([severanceReturning])
 
     renderHome()
 
     const row = await screen.findByText('S2E4 · Jul 17, 2026')
-    fireEvent.click(row.closest('li')!)
-
-    await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/library/10?wl=1')
-    })
+    expect(within(row.closest('li')!).getByRole('link', { name: 'Severance' }))
+      .toHaveAttribute('href', '/library/10?wl=1')
   })
 
   it('asks the backend for a seven-day window', async () => {
@@ -164,5 +156,24 @@ describe('HomePage — Returning this week (#321)', () => {
     })
     // The per-device marker was persisted, so the nav badge stays cleared on the next load.
     expect(getSeenReturning(1)).toEqual(new Set(['10:2:4']))
+  })
+})
+
+describe('HomePage tiles open from a real link (#451)', () => {
+  const movie: WatchlistEntryResponse = {
+    ...severanceEntry, id: 11, externalId: '603', name: 'The Matrix', type: 'MOVIE',
+  }
+
+  it('links each title to its own page, from rows that are still list items', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([severanceEntry, movie])
+    renderHome()
+
+    // Both titles are in "Continue watching" and "Recently added".
+    const movieLinks = await screen.findAllByRole('link', { name: 'The Matrix' })
+    expect(movieLinks.map(a => a.getAttribute('href'))).toEqual(Array(2).fill('/title/movie/tmdb/603'))
+    const showLinks = screen.getAllByRole('link', { name: 'Severance' })
+    expect(showLinks.map(a => a.getAttribute('href'))).toEqual(Array(2).fill('/library/10?wl=1'))
+    expect(screen.getAllByRole('listitem')).toHaveLength(4)
+    expect(nestedInteractive(document.body)).toEqual([])
   })
 })

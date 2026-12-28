@@ -1,30 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import TitleCard from './TitleCard'
+import { nestedInteractive } from '../test/nestedInteractive'
+
+function LocationProbe() {
+  return <span data-testid="location">{useLocation().pathname}</span>
+}
 
 function renderCard(releaseDate: string | null, props: Partial<ComponentProps<typeof TitleCard>> = {}) {
   return render(
-    <TitleCard
-      title={{
-        externalId: '603',
-        externalSource: 'TMDB',
-        type: 'MOVIE',
-        name: 'The Matrix',
-        overview: null,
-        releaseDate,
-        posterUrl: null,
-      }}
-      status="idle"
-      isPicking={false}
-      canEdit
-      onAdd={() => {}}
-      onChangeStatus={() => {}}
-      onTogglePicker={() => {}}
-      onOpen={() => {}}
-      onRemove={() => {}}
-      {...props}
-    />,
+    <MemoryRouter>
+      <TitleCard
+        title={{
+          externalId: '603',
+          externalSource: 'TMDB',
+          type: 'MOVIE',
+          name: 'The Matrix',
+          overview: null,
+          releaseDate,
+          posterUrl: null,
+        }}
+        status="idle"
+        isPicking={false}
+        canEdit
+        onAdd={() => {}}
+        onChangeStatus={() => {}}
+        onTogglePicker={() => {}}
+        onRemove={() => {}}
+        {...props}
+      />
+      <LocationProbe />
+    </MemoryRouter>,
   )
 }
 
@@ -92,5 +100,53 @@ describe('TitleCard on a view-only list (#449)', () => {
 
     renderCard(null)
     expect(addButton()).toBeInTheDocument()
+  })
+})
+
+describe('TitleCard opens from a real link (#451)', () => {
+  const titleLink = () => screen.getByRole('link', { name: 'The Matrix' })
+  const location = () => screen.getByTestId('location').textContent
+
+  it('links the title to its details page', () => {
+    renderCard(null)
+
+    expect(titleLink()).toHaveAttribute('href', '/title/movie/TMDB/603')
+    titleLink().focus()
+    expect(titleLink()).toHaveFocus()
+
+    fireEvent.click(titleLink())
+    expect(location()).toBe('/title/movie/TMDB/603')
+  })
+
+  it.each([
+    ['addable', {}],
+    ['failed to add', { status: 'error' }],
+    ['added', { status: 'WATCHED' }],
+    ['picking a status', { status: 'WATCHED', isPicking: true }],
+    ['dismissible', { onDismiss: () => {} }],
+  ] as [string, Partial<ComponentProps<typeof TitleCard>>][])('nests no control in another when %s', (_state, props) => {
+    const { container } = renderCard(null, props)
+
+    expect(nestedInteractive(container)).toEqual([])
+  })
+
+  it('does not open the title from its controls', () => {
+    const calls = { onAdd: vi.fn(), onDismiss: vi.fn(), onTogglePicker: vi.fn(), onChangeStatus: vi.fn(), onRemove: vi.fn() }
+    const first = renderCard(null, calls)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to watchlist' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not interested in The Matrix' }))
+    expect(location()).toBe('/')
+    first.unmount()
+
+    const second = renderCard(null, { ...calls, status: 'WATCHING' })
+    fireEvent.click(screen.getByRole('button', { name: /^Status:/ }))
+    expect(location()).toBe('/')
+    second.unmount()
+
+    renderCard(null, { ...calls, status: 'WATCHING', isPicking: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Watched' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }))
+    expect(location()).toBe('/')
+    Object.values(calls).forEach(fn => expect(fn).toHaveBeenCalledOnce())
   })
 })

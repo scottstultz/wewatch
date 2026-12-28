@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import LibraryPage from './LibraryPage'
+import { nestedInteractive } from '../test/nestedInteractive'
 import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
@@ -695,5 +696,59 @@ describe('LibraryPage roles (#449)', () => {
 
     // An exact match: editors get a second sentence saying what to do next.
     expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+})
+
+describe('LibraryPage titles open from a real link (#451)', () => {
+  const show = makeEntry(null, { id: 20, externalId: '95396', name: 'Severance', type: 'TV' })
+
+  const LocationProbe = () => <span data-testid="location">{useLocation().pathname}</span>
+
+  async function renderTab(entries: WatchlistEntryResponse[]) {
+    mockApi.getWatchlistEntries.mockResolvedValue(entries)
+    const view = render(
+      <MemoryRouter initialEntries={['/library?status=ALL']}>
+        <WatchlistProvider>
+          <LibraryPage />
+          <LocationProbe />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText(entries[0].name!)
+    return view
+  }
+
+  it('reaches a movie by keyboard', async () => {
+    await renderTab([makeEntry(null)])
+
+    const link = screen.getByRole('link', { name: 'The Matrix' })
+    expect(link).toHaveAttribute('href', '/title/movie/tmdb/603')
+    link.focus()
+    expect(link).toHaveFocus()
+  })
+
+  it('links a show and its episodes to the tracker, keeping the list and tab', async () => {
+    await renderTab([show])
+
+    for (const name of ['Severance', 'Episodes']) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/library/20?wl=1&status=ALL')
+    }
+  })
+
+  it('nests no control in another', async () => {
+    const { container } = await renderTab([makeEntry(null), show])
+
+    expect(nestedInteractive(container)).toEqual([])
+  })
+
+  it('does not open the title when rating or removing it', async () => {
+    await renderTab([makeEntry(null)])
+
+    fireEvent.click(thumbsUp())
+    await waitFor(() => expect(mockApi.rateTitle).toHaveBeenCalledWith(55, 'UP'))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.getByText('Removed The Matrix')).toBeInTheDocument()
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/library')
   })
 })

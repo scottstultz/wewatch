@@ -227,7 +227,9 @@ describe('PersonPage credited role (#401)', () => {
     })
     await renderLoaded()
 
-    expect(screen.getByText(role)).toHaveAttribute('title', role)
+    // On the link, which covers the role line (#451)
+    expect(screen.getByText(role)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'The Matrix' })).toHaveAttribute('title', role)
   })
 
   // TitleCard's four other consumers send no character at all

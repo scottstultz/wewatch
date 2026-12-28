@@ -205,7 +205,7 @@ describe('TitleDetailPage "More Like This" same-route navigation (#406)', () => 
     await screen.findByText('The Matrix Reloaded')
     scrollSpy.mockClear()
 
-    fireEvent.click(screen.getByRole('button', { name: 'View details for The Matrix Reloaded' }))
+    fireEvent.click(screen.getByRole('link', { name: 'The Matrix Reloaded' }))
 
     // Navigated to the clicked title's own detail page.
     await screen.findByRole('heading', { name: 'The Matrix Reloaded' })

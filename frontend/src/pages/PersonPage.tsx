@@ -146,13 +146,6 @@ function PersonPage() {
     return () => { cancelled = true }
   }, [api, person, selectedWatchlistId, watchlistsLoading, setCardStatus, setEntryIds])
 
-  function openTitle(title: TitleSearchResponse) {
-    navigate(
-      `/title/${title.type.toLowerCase()}/${title.externalSource}/${title.externalId}`,
-      { state: { title } },
-    )
-  }
-
   function goBack() {
     // location.key is 'default' when this page is the first in-app history
     // entry (opened directly) — there is nothing to go back to (#241).
@@ -279,7 +272,6 @@ function PersonPage() {
                 onAdd={handleAddToWatchlist}
                 onChangeStatus={handleChangeStatus}
                 onTogglePicker={togglePicker}
-                onOpen={openTitle}
                 onRemove={handleRemove}
               />
             ))}
