@@ -32,7 +32,17 @@ export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
 }
 
+// Goes up each time this tab's session ends, so a late response can tell that
+// the session it was sent for is over (#448). In memory, because tabs share the
+// stored token: another tab refreshing or expiring must not end this one.
+let sessionNumber = 0
+
+export function currentSession(): number {
+  return sessionNumber
+}
+
 export function clearToken(): void {
+  sessionNumber++
   localStorage.removeItem(TOKEN_KEY)
 }
 

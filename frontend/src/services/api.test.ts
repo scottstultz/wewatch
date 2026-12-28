@@ -1,0 +1,120 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearToken, getStoredToken, storeToken } from './auth'
+import { HELD_WRITE_WAIT_MS, createApiClient } from './api'
+
+// Stubs global fetch, unlike the page tests (#287): the request options and
+// ordering under test only exist below the ApiClient.
+const fetchMock = vi.fn<typeof fetch>()
+const ok = (body: unknown = []) => new Response(JSON.stringify(body), { status: 200 })
+let api: ReturnType<typeof createApiClient>
+
+beforeEach(() => {
+  fetchMock.mockReset()
+  api = createApiClient('test-token', vi.fn())
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('writes sent while leaving a page (#448)', () => {
+  it.each([
+    ['removing a title', () => api.removeFromWatchlist(1, 10)],
+    ['bulk marking a season', () => api.bulkMarkSeason(1, 10, 2, false, [1, 2])],
+  ])('outlives the page when %s', async (_name, write) => {
+    fetchMock.mockResolvedValue(ok())
+
+    await write()
+
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ keepalive: true })
+  })
+
+  it('makes a later read wait, so the next page never shows the old data', async () => {
+    let finish!: (r: Response) => void
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    fetchMock.mockResolvedValue(ok())
+
+    const write = api.removeFromWatchlist(1, 10)
+    const read = api.getEpisodeProgress(1, 11)
+    await new Promise(resolve => setTimeout(resolve))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    finish(ok())
+    await Promise.all([write, read])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('lets reads continue after a failed write', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network down'))
+    fetchMock.mockResolvedValue(ok())
+
+    const write = api.removeFromWatchlist(1, 10)
+    const read = api.getEpisodeProgress(1, 11)
+
+    await expect(write).rejects.toThrow('network down')
+    await expect(read).resolves.toEqual([])
+  })
+
+  it('does not let a stalled write block reads for good', async () => {
+    vi.useFakeTimers()
+    let finish!: (r: Response) => void
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    fetchMock.mockResolvedValue(ok())
+
+    const write = api.removeFromWatchlist(1, 10)
+    const read = api.getEpisodeProgress(1, 11)
+    await vi.advanceTimersByTimeAsync(HELD_WRITE_WAIT_MS)
+
+    await expect(read).resolves.toEqual([])
+    finish(ok())
+    await write
+  })
+})
+
+// Signing out sends a held removal after the token is cleared, so its response
+// can arrive once nobody is signed in.
+describe('refreshed tokens (#448)', () => {
+  const refreshed = () => new Response('{}', { status: 200, headers: { 'X-Refreshed-Token': 'rotated' } })
+
+  it('stores a refreshed token for the current session', async () => {
+    storeToken('test-token')
+    fetchMock.mockResolvedValue(refreshed())
+
+    await api.removeFromWatchlist(1, 10)
+
+    expect(getStoredToken()).toBe('rotated')
+  })
+
+  // Tabs share storage but not their token, so a different or missing stored
+  // token only means another tab refreshed or expired, not that this one ended.
+  it.each([
+    ['another tab has refreshed', 'other-tab-token'],
+    ['another tab has expired', null],
+  ])('still stores a refreshed token when %s', async (_name, stored) => {
+    if (stored) storeToken(stored)
+    fetchMock.mockResolvedValue(refreshed())
+
+    await api.removeFromWatchlist(1, 10)
+
+    expect(getStoredToken()).toBe('rotated')
+  })
+
+  it('ignores a refreshed token for a session that has signed out', async () => {
+    const ended = createApiClient('old-token', vi.fn())
+    storeToken('old-token')
+    fetchMock.mockImplementation(async () => refreshed())
+    clearToken()
+
+    await ended.removeFromWatchlist(1, 10)
+    expect(getStoredToken()).toBeNull()
+
+    // Nor may it replace the next person's session
+    storeToken('next-token')
+    await ended.removeFromWatchlist(1, 10)
+    expect(getStoredToken()).toBe('next-token')
+
+    await createApiClient('next-token', vi.fn()).removeFromWatchlist(1, 10)
+    expect(getStoredToken()).toBe('rotated')
+  })
+})

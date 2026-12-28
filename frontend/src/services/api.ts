@@ -22,7 +22,7 @@ import type {
   WatchlistResponse,
   WatchStatus,
 } from '../types/api'
-import { notifyTokenRefreshed } from './auth'
+import { currentSession, notifyTokenRefreshed } from './auth'
 
 const BASE_URL = '/api'
 const REFRESHED_TOKEN_HEADER = 'X-Refreshed-Token'
@@ -43,14 +43,39 @@ export interface BackendUser {
   watchProviderIds: number[] | null
 }
 
-async function apiFetch(url: string, token: string, init?: RequestInit): Promise<Response> {
+// Writes that may be sent while the user leaves a page (#448). They use
+// `keepalive` so the browser finishes them even if the app closes, and later
+// reads wait for them so the next page doesn't load the data they change. The
+// wait is capped, so a stalled write can't hold up the whole app. Kept outside
+// the client, which is recreated whenever the token rotates.
+export const HELD_WRITE_WAIT_MS = 5000
+const heldWrites = new Set<Promise<unknown>>()
+
+async function heldWritesSettled(): Promise<void> {
+  if (heldWrites.size === 0) return
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    Promise.allSettled(heldWrites),
+    new Promise(resolve => { timer = setTimeout(resolve, HELD_WRITE_WAIT_MS) }),
+  ])
+  clearTimeout(timer)
+}
+
+async function apiFetch(
+  url: string,
+  token: string,
+  init?: RequestInit,
+  session = currentSession(),
+): Promise<Response> {
   const response = await fetch(url, {
     ...init,
     headers: { Authorization: `Bearer ${token}`, ...init?.headers },
   })
   if (response.status === 401) throw new UnauthorizedError()
   const refreshedToken = response.headers.get(REFRESHED_TOKEN_HEADER)
-  if (refreshedToken) notifyTokenRefreshed(refreshedToken)
+  // Not once that session has ended: a removal sent by signing out must not sign
+  // the user back in when it returns (#448)
+  if (refreshedToken && session === currentSession()) notifyTokenRefreshed(refreshedToken)
   return response
 }
 
@@ -110,12 +135,25 @@ export type ApiClient = ReturnType<typeof createApiClient>
  * call sites only handle their own domain errors.
  */
 export function createApiClient(token: string, onUnauthorized: () => void) {
+  const session = currentSession()
+
   async function authedFetch(url: string, init?: RequestInit): Promise<Response> {
+    if (!init?.method) await heldWritesSettled()
     try {
-      return await apiFetch(url, token, init)
+      return await apiFetch(url, token, init, session)
     } catch (e) {
       if (e instanceof UnauthorizedError) onUnauthorized()
       throw e
+    }
+  }
+
+  async function heldWriteFetch(url: string, init: RequestInit): Promise<Response> {
+    const write = authedFetch(url, { ...init, keepalive: true })
+    heldWrites.add(write)
+    try {
+      return await write
+    } finally {
+      heldWrites.delete(write)
     }
   }
 
@@ -366,7 +404,7 @@ export function createApiClient(token: string, onUnauthorized: () => void) {
     },
 
     async removeFromWatchlist(watchlistId: number, entryId: number): Promise<void> {
-      const response = await authedFetch(`${BASE_URL}/watchlists/${watchlistId}/entries/${entryId}`, {
+      const response = await heldWriteFetch(`${BASE_URL}/watchlists/${watchlistId}/entries/${entryId}`, {
         method: 'DELETE',
       })
       if (!response.ok) throw new Error(`Failed to remove from watchlist: ${response.status}`)
@@ -490,7 +528,7 @@ export function createApiClient(token: string, onUnauthorized: () => void) {
       watched: boolean,
       episodeNumbers: number[],
     ): Promise<void> {
-      const response = await authedFetch(
+      const response = await heldWriteFetch(
         `${BASE_URL}/watchlists/${watchlistId}/entries/${entryId}/episodes/${seasonNumber}`,
         {
           method: 'PUT',

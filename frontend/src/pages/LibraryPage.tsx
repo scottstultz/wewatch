@@ -11,6 +11,8 @@ import RollTheDiceModal, { MIN_PICKS } from '../components/RollTheDiceModal'
 import StatusBadge from '../components/StatusBadge'
 import { STATUS_LABELS } from '../components/StatusPicker'
 import ThumbsRating from '../components/ThumbsRating'
+import UndoSnackbar from '../components/UndoSnackbar'
+import { useUndoableAction } from '../hooks/useUndoableAction'
 import { formatUpcomingDate } from '../utils/episodeLabels'
 import { mergeGenreCatalog, presentGenres } from '../utils/genreCatalog'
 import type { GenreCatalog, TitleRating, WatchlistEntryResponse, WatchProvider, WatchStatus } from '../types/api'
@@ -60,14 +62,19 @@ function LibraryPage() {
   const navigate = useNavigate()
 
   const [searchParams, setSearchParams] = useSearchParams()
-  const [entries, setEntries] = useState<WatchlistEntryResponse[]>([])
+  const [loadedEntries, setEntries] = useState<WatchlistEntryResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const VALID_STATUSES: (WatchStatus | 'ALL')[] = ['ALL', 'WANT_TO_WATCH', 'WATCHING', 'WATCHED']
   const paramStatus = searchParams.get('status') as WatchStatus | 'ALL' | null
   const activeTab: WatchStatus | 'ALL' = paramStatus && VALID_STATUSES.includes(paramStatus) ? paramStatus : 'WATCHING'
-  const [removingIds, setRemovingIds] = useState<Set<number>>(new Set())
+  // Removed titles (#448). Hidden rather than dropped from the loaded entries, so
+  // Undo or a failed removal only has to show them again. Ids stay here after the
+  // removal succeeds; they are never reused.
+  const [removedIds, setRemovedIds] = useState<Set<number>>(new Set())
+  const entries = loadedEntries.filter(e => !removedIds.has(e.id))
+  const { message: undoMessage, error: undoError, start: startUndoable, undo, flush } = useUndoableAction()
   const [searchQuery, setSearchQuery] = useState('')
   const [genreCatalog, setGenreCatalog] = useState<GenreCatalog | null>(null)
   // id -> provider lookup for availability badges (#392), mirroring DiscoverPage's own
@@ -149,11 +156,12 @@ function LibraryPage() {
     return () => { cancelled = true }
   }, [api])
 
-  // Close manage modal and clear search when switching watchlists
+  // Close manage modal, clear search and finish a removal when switching watchlists
   useEffect(() => {
     setShowManageModal(false)
     setSearchQuery('')
-  }, [selectedWatchlistId])
+    void flush()
+  }, [selectedWatchlistId, flush])
 
   // Ratings are personal and optimistic (#273): flip the thumb immediately,
   // revert on failure. No role gating — viewers can rate too.
@@ -168,15 +176,20 @@ function LibraryPage() {
     }
   }
 
-  async function handleRemove(entry: WatchlistEntryResponse) {
+  function handleRemove(entry: WatchlistEntryResponse) {
     if (!selectedWatchlistId) return
-    setRemovingIds(prev => new Set(prev).add(entry.id))
-    try {
-      await api.removeFromWatchlist(selectedWatchlistId, entry.id)
-      setEntries(prev => prev.filter(e => e.id !== entry.id))
-    } catch {
-      setRemovingIds(prev => { const next = new Set(prev); next.delete(entry.id); return next })
-    }
+    const name = entry.name ?? 'this title'
+    setRemovedIds(prev => new Set(prev).add(entry.id))
+    startUndoable({
+      message: `Removed ${name}`,
+      errorMessage: `Couldn’t remove ${name}. Please try again.`,
+      commit: () => api.removeFromWatchlist(selectedWatchlistId, entry.id),
+      revert: () => setRemovedIds(prev => {
+        const next = new Set(prev)
+        next.delete(entry.id)
+        return next
+      }),
+    })
   }
 
   async function handleCreateWatchlist(e: React.FormEvent) {
@@ -317,7 +330,7 @@ function LibraryPage() {
           {selectedWatchlist && (
             <button
               className="watchlist-manage-btn"
-              onClick={() => setShowManageModal(true)}
+              onClick={() => { void flush(); setShowManageModal(true) }}
             >
               Manage
             </button>
@@ -408,7 +421,6 @@ function LibraryPage() {
         {visible.length > 0 && (
           <div className="title-grid">
             {visible.map(entry => {
-              const removing = removingIds.has(entry.id)
               const isTv = entry.type === 'TV'
               const clickable = entry.type === 'TV' || entry.type === 'MOVIE'
               // Availability badges (#392), capped at 3 like Discover's TitleCard
@@ -472,10 +484,9 @@ function LibraryPage() {
                       />
                       <button
                         className="title-action-btn title-action-btn-danger"
-                        disabled={removing}
                         onClick={() => handleRemove(entry)}
                       >
-                        {removing ? '…' : 'Remove'}
+                        Remove
                       </button>
                     </div>
                   </div>
@@ -496,13 +507,16 @@ function LibraryPage() {
       {canRoll && (
         <button
           className="flip-fab"
-          onClick={() => setShowDice(true)}
+          onClick={() => { void flush(); setShowDice(true) }}
           aria-label="Roll the dice — pick a random title to watch"
           title="Roll the dice"
         >
           🎲
         </button>
       )}
+
+      {/* After the dice button, which index.css relies on to lift this above it */}
+      <UndoSnackbar message={undoMessage} onUndo={undo} error={undoError} />
 
       {showDice && selectedWatchlistId && (
         <RollTheDiceModal
