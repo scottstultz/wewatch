@@ -4,6 +4,8 @@ import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import { PersonSilhouette } from '../components/OverviewCastPanel'
 import TitleCard, { cardKey } from '../components/TitleCard'
+import ViewOnlyNote from '../components/ViewOnlyNote'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { formatYear } from '../utils/formatYear'
 import type { PersonDetailResponse, TitleSearchResponse } from '../types/api'
@@ -49,6 +51,8 @@ function PersonPage() {
   const navigate = useNavigate()
   const api = useApi()
   const { watchlists, selectedWatchlistId, selectWatchlist, isLoading: watchlistsLoading } = useWatchlists()
+
+  const canEdit = useCanEdit(selectedWatchlistId)
 
   const [person, setPerson] = useState<PersonDetailResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -205,7 +209,7 @@ function PersonPage() {
 
                 {watchlists.length > 1 && (
                   <div className="discover-watchlist-picker">
-                    <span className="discover-picker-label">Adding to:</span>
+                    <span className="discover-picker-label">{canEdit ? 'Adding to:' : 'Viewing:'}</span>
                     <select
                       className="discover-picker-select"
                       value={selectedWatchlistId ?? ''}
@@ -217,6 +221,7 @@ function PersonPage() {
                     </select>
                   </div>
                 )}
+                {!canEdit && <ViewOnlyNote canSwitch={watchlists.length > 1} />}
               </div>
             </div>
           )}
@@ -270,6 +275,7 @@ function PersonPage() {
                 title={credit}
                 status={cardStatus[cardKey(credit)] ?? 'idle'}
                 isPicking={pickingKey === cardKey(credit)}
+                canEdit={canEdit}
                 onAdd={handleAddToWatchlist}
                 onChangeStatus={handleChangeStatus}
                 onTogglePicker={togglePicker}

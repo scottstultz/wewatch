@@ -5,7 +5,7 @@ import LibraryPage from './LibraryPage'
 import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
-import type { GenreCatalog, TitleRating, WatchlistEntryResponse, WatchlistResponse } from '../types/api'
+import type { GenreCatalog, MemberRole, TitleRating, WatchlistEntryResponse, WatchlistResponse } from '../types/api'
 
 // Mock at the service layer (#287 convention): fake ApiClient via useApi,
 // fake signed-in user via useAuth, real WatchlistProvider on top.
@@ -645,5 +645,55 @@ describe('LibraryPage undo a removal (#448)', () => {
     remove('Severance')
 
     expect(screen.queryByRole('button', { name: /genre/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('LibraryPage roles (#449)', () => {
+  function setRole(role: MemberRole) {
+    mockApi.getWatchlists.mockResolvedValue([
+      { ...watchlist, type: 'SHARED', members: [{ ...watchlist.members[0], role }] },
+    ])
+  }
+
+  it('hides Remove from a viewer', async () => {
+    setRole('VIEWER')
+    await renderLibrary(makeEntry(null))
+
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument()
+  })
+
+  it('lets a viewer rate', async () => {
+    setRole('VIEWER')
+    await renderLibrary(makeEntry(null))
+
+    fireEvent.click(thumbsUp())
+
+    await waitFor(() => expect(mockApi.rateTitle).toHaveBeenCalledWith(55, 'UP'))
+    expect(activeThumbsUp()).toBeInTheDocument()
+  })
+
+  it.each<MemberRole>(['OWNER', 'EDITOR'])('shows Remove to an %s', async role => {
+    setRole(role)
+    await renderLibrary(makeEntry(null))
+
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled()
+  })
+
+  it.each([
+    ['ALL', 'This watchlist is empty.'],
+    ['WATCHING', 'No titles in progress.'],
+  ])("doesn't tell a viewer to edit an empty %s tab", async (tab, message) => {
+    setRole('VIEWER')
+    mockApi.getWatchlistEntries.mockResolvedValue([])
+    render(
+      <MemoryRouter initialEntries={[`/library?status=${tab}`]}>
+        <WatchlistProvider>
+          <LibraryPage />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+
+    // An exact match: editors get a second sentence saying what to do next.
+    expect(await screen.findByText(message)).toBeInTheDocument()
   })
 })

@@ -8,6 +8,7 @@ import type { ApiClient } from '../services/api'
 import type {
   EpisodeDetail,
   EpisodeProgress,
+  MemberRole,
   TitleDetailResponse,
   TitleSearchResponse,
   WatchProvider,
@@ -541,5 +542,56 @@ describe('ShowDetailPage season controls and undo (#448)', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS))
     expect(markAll()).toBeEnabled()
+  })
+})
+
+describe('ShowDetailPage role check (#449)', () => {
+  // List 1 is selected (it's the default); the page is opened with ?wl=2.
+  function renderSharedList(selectedRole: MemberRole, sharedRole: MemberRole) {
+    const member = watchlist.members[0]
+    mockApi.getWatchlists.mockResolvedValue([
+      { ...watchlist, members: [{ ...member, role: selectedRole }] },
+      { ...watchlist, id: 2, name: 'Family', type: 'SHARED', isDefault: false, members: [{ ...member, role: sharedRole }] },
+    ])
+    render(
+      <MemoryRouter initialEntries={['/library/10?wl=2']}>
+        <WatchlistProvider>
+          <Routes>
+            <Route path="/library/:entryId" element={<ShowDetailPage />} />
+          </Routes>
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it('is read-only when the ?wl= list is view-only, whatever the selected list allows', async () => {
+    renderSharedList('OWNER', 'VIEWER')
+
+    expect(await screen.findByText('Watching')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Status:/ })).not.toBeInTheDocument())
+  })
+
+  it('is editable when the ?wl= list is, whatever the selected list allows', async () => {
+    renderSharedList('VIEWER', 'EDITOR')
+
+    expect(await screen.findByRole('button', { name: /^Status: Watching/ })).toBeEnabled()
+  })
+
+  it('tells a viewer why, and gives read-only "More Like This" cards', async () => {
+    mockApi.getRecommendations.mockResolvedValue([houseOfDragon])
+    renderSharedList('OWNER', 'VIEWER')
+
+    expect(await screen.findByText('You can only view this list.')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('tab', { name: 'More Like This' }))
+
+    expect(await screen.findByText('House of the Dragon')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to watchlist' })).not.toBeInTheDocument()
+  })
+
+  it('shows an editor no note', async () => {
+    renderSharedList('VIEWER', 'EDITOR')
+
+    await screen.findByRole('button', { name: /^Status: Watching/ })
+    expect(screen.queryByText(/You can only view this list/)).not.toBeInTheDocument()
   })
 })

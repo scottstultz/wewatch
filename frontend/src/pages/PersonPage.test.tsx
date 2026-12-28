@@ -5,9 +5,11 @@ import PersonPage from './PersonPage'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
 import type {
+  MemberRole,
   PersonDetailResponse,
   TitleSearchResponse,
   WatchlistEntryResponse,
+  WatchlistMemberResponse,
   WatchlistResponse,
 } from '../types/api'
 
@@ -24,6 +26,8 @@ const mockApi = {
 vi.mock('../contexts/AuthContext', async importOriginal => ({
   ...(await importOriginal<typeof import('../contexts/AuthContext')>()),
   useApi: () => mockApi as unknown as ApiClient,
+  // useCanEdit (#449) looks this user up in the list's members.
+  useAuth: () => ({ user: { id: 1, name: 'Test User', email: 'user@example.com' } }),
 }))
 
 const watchlist: WatchlistResponse = {
@@ -352,5 +356,39 @@ describe('PersonPage January 1 birthday (#437)', () => {
     await renderLoaded()
 
     expect(screen.getByText('Born 1964')).toBeInTheDocument()
+  })
+})
+
+describe('PersonPage roles (#449)', () => {
+  const member: WatchlistMemberResponse = {
+    userId: 1, email: 'user@example.com', displayName: 'Test User', role: 'OWNER', joinedAt: '2026-01-01T00:00:00Z',
+  }
+  const NOTE = 'You can only view this list. Choose another list to add titles.'
+
+  // The shared list comes first so it is the default selection.
+  function givenSharedList(role: MemberRole) {
+    mockApi.getWatchlists.mockResolvedValue([
+      { ...watchlist, id: 2, name: 'Family', type: 'SHARED', members: [{ ...member, role }] },
+      { ...watchlist, isDefault: false, members: [member] },
+    ])
+  }
+
+  it('gives a viewer read-only cards, and says why', async () => {
+    givenSharedList('VIEWER')
+    await renderLoaded()
+
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    expect(screen.getByText('Viewing:')).toBeInTheDocument()
+    expect(screen.queryByText('Adding to:')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to watchlist' })).not.toBeInTheDocument()
+  })
+
+  it('shows an editor the controls and no note', async () => {
+    givenSharedList('EDITOR')
+    await renderLoaded()
+
+    expect(await screen.findByText('Adding to:')).toBeInTheDocument()
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Add to watchlist' }).length).toBeGreaterThan(0)
   })
 })

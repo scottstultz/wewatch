@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import DiscoverPage from './DiscoverPage'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
-import type { GenreCatalog, SuggestionShelf, TitleSearchResponse, WatchlistResponse } from '../types/api'
+import type { MemberRole, GenreCatalog, SuggestionShelf, TitleSearchResponse, WatchlistMemberResponse, WatchlistResponse } from '../types/api'
 
 // Mock at the service layer (#287 convention): the page gets a fake ApiClient
 // through useApi; the real WatchlistProvider runs on top of the same fake.
@@ -24,6 +24,8 @@ const mockApi = {
 vi.mock('../contexts/AuthContext', async importOriginal => ({
   ...(await importOriginal<typeof import('../contexts/AuthContext')>()),
   useApi: () => mockApi as unknown as ApiClient,
+  // useCanEdit (#449) looks this user up in the list's members.
+  useAuth: () => ({ user: { id: 1, name: 'Test User', email: 'user@example.com' } }),
 }))
 
 const watchlist: WatchlistResponse = {
@@ -584,5 +586,66 @@ describe('DiscoverPage provider-badge discoverability (#419)', () => {
     renderPage()
     await waitFor(() => expect(mockApi.getMe).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+})
+
+describe('DiscoverPage roles (#449)', () => {
+  const member: WatchlistMemberResponse = {
+    userId: 1, email: 'user@example.com', displayName: 'Test User', role: 'OWNER', joinedAt: '2026-01-01T00:00:00Z',
+  }
+  const NOTE = 'You can only view this list. Choose another list to add titles.'
+
+  // The shared list comes first so it is the default selection.
+  function givenSharedList(role: MemberRole) {
+    mockApi.getWatchlists.mockResolvedValue([
+      { ...watchlist, id: 2, name: 'Family', type: 'SHARED', members: [{ ...member, role }] },
+      { ...watchlist, isDefault: false, members: [member] },
+    ])
+  }
+
+  it('gives a viewer read-only cards, and says why', async () => {
+    givenSharedList('VIEWER')
+    await renderWithShelves()
+
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    expect(screen.getByText('Viewing:')).toBeInTheDocument()
+    expect(screen.queryByText('Adding to:')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to watchlist' })).not.toBeInTheDocument()
+  })
+
+  it('shows an editor the controls and no note', async () => {
+    givenSharedList('EDITOR')
+    await renderWithShelves()
+
+    expect(await screen.findByText('Adding to:')).toBeInTheDocument()
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Add to watchlist' }).length).toBeGreaterThan(0)
+  })
+
+  it('gives a viewer read-only search results', async () => {
+    givenSharedList('VIEWER')
+    mockApi.searchTitles.mockResolvedValue({ titles: [makeTitle('201', 'Andor')], people: [] })
+    await renderWithShelves()
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'andor' } })
+
+    expect(await screen.findByText('Andor')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to watchlist' })).not.toBeInTheDocument()
+  })
+
+  it('gives a viewer read-only genre results', async () => {
+    givenSharedList('VIEWER')
+    mockApi.getGenres.mockResolvedValue(genreCatalog)
+    mockApi.browseByGenre.mockResolvedValue([makeTitle('202', 'Airplane!', { type: 'MOVIE' })])
+    render(
+      <MemoryRouter initialEntries={['/discover?genres=35&medium=MOVIE']}>
+        <WatchlistProvider>
+          <DiscoverPage />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Airplane!')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to watchlist' })).not.toBeInTheDocument()
   })
 })

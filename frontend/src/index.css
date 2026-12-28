@@ -2137,6 +2137,13 @@ div.people-row-photo {
   white-space: nowrap;
 }
 
+/* Sets its own color: a classed paragraph in a page header gets none (#450) */
+.view-only-note {
+  margin: 8px 0 0;
+  color: #94a3b8;
+  font-size: 0.8125rem;
+}
+
 .discover-picker-select {
   padding: 5px 10px;
   border: 1px solid rgba(148, 163, 184, 0.25);

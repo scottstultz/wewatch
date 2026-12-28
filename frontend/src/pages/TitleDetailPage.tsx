@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
+import StatusBadge from '../components/StatusBadge'
 import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
 import OverviewCastPanel from '../components/OverviewCastPanel'
 import ThumbsRating from '../components/ThumbsRating'
 import TitleCard, { cardKey } from '../components/TitleCard'
+import ViewOnlyNote from '../components/ViewOnlyNote'
 import WhereToWatch from '../components/WhereToWatch'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { formatRuntime } from '../utils/formatDuration'
 import { formatYear } from '../utils/formatYear'
@@ -25,6 +28,8 @@ function TitleDetailPage() {
   const navigate = useNavigate()
   const api = useApi()
   const { watchlists, selectedWatchlistId, selectWatchlist, isLoading: watchlistsLoading } = useWatchlists()
+
+  const canEdit = useCanEdit(selectedWatchlistId)
 
   const type = parseType(typeParam)
   const navState = location.state as { title?: TitleSearchResponse; fromLibrary?: string } | null
@@ -234,6 +239,7 @@ function TitleDetailPage() {
             title={rec}
             status={cardStatus[cardKey(rec)] ?? 'idle'}
             isPicking={pickingKey === cardKey(rec)}
+            canEdit={canEdit}
             onAdd={handleAddToWatchlist}
             onChangeStatus={handleCardChangeStatus}
             onTogglePicker={togglePicker}
@@ -337,7 +343,11 @@ function TitleDetailPage() {
                   <span className="title-detail-status-placeholder" />
                 </div>
               ) : entry ? (
-                picking ? (
+                !canEdit ? (
+                  <div className="discover-action-row">
+                    <StatusBadge status={entry.status} />
+                  </div>
+                ) : picking ? (
                   <StatusPicker
                     current={entry.status}
                     onSelect={handleChangeStatus}
@@ -355,7 +365,7 @@ function TitleDetailPage() {
                     </button>
                   </div>
                 )
-              ) : (
+              ) : canEdit && (
                 <div className="title-detail-add">
                   <span className="discover-picker-label">Add to watchlist as:</span>
                   <StatusPicker
@@ -371,7 +381,7 @@ function TitleDetailPage() {
 
               {watchlists.length > 1 && !lookupPending && !entry && (
                 <div className="discover-watchlist-picker">
-                  <span className="discover-picker-label">Adding to:</span>
+                  <span className="discover-picker-label">{canEdit ? 'Adding to:' : 'Viewing:'}</span>
                   <select
                     className="discover-picker-select"
                     value={selectedWatchlistId ?? ''}
@@ -382,6 +392,9 @@ function TitleDetailPage() {
                     ))}
                   </select>
                 </div>
+              )}
+              {!canEdit && !lookupPending && (
+                <ViewOnlyNote canSwitch={!entry && watchlists.length > 1} />
               )}
             </div>
           </div>

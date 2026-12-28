@@ -12,6 +12,7 @@ import StatusBadge from '../components/StatusBadge'
 import { STATUS_LABELS } from '../components/StatusPicker'
 import ThumbsRating from '../components/ThumbsRating'
 import UndoSnackbar from '../components/UndoSnackbar'
+import { useCanEdit } from '../hooks/useCanEdit'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { formatUpcomingDate } from '../utils/episodeLabels'
 import { mergeGenreCatalog, presentGenres } from '../utils/genreCatalog'
@@ -59,6 +60,7 @@ function LibraryPage() {
     selectWatchlist,
     refreshWatchlists,
   } = useWatchlists()
+  const canEdit = useCanEdit(selectedWatchlistId)
   const navigate = useNavigate()
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -411,9 +413,9 @@ function LibraryPage() {
               : activeGenreIds.length > 0
                 ? 'No titles here match those genres.'
                 : activeTab === 'ALL'
-                  ? 'This watchlist is empty. Head to Discover to add titles.'
+                  ? `This watchlist is empty.${canEdit ? ' Head to Discover to add titles.' : ''}`
                   : activeTab === 'WATCHING'
-                    ? 'No titles in progress. Move a title from Want to Watch to start tracking it.'
+                    ? `No titles in progress.${canEdit ? ' Move a title from Want to Watch to start tracking it.' : ''}`
                     : `No titles with status "${STATUS_LABELS[activeTab as WatchStatus]}".`}
           </p>
         )}
@@ -482,12 +484,14 @@ function LibraryPage() {
                         rating={entry.myRating}
                         onRate={r => handleRate(entry, r)}
                       />
-                      <button
-                        className="title-action-btn title-action-btn-danger"
-                        onClick={() => handleRemove(entry)}
-                      >
-                        Remove
-                      </button>
+                      {canEdit && (
+                        <button
+                          className="title-action-btn title-action-btn-danger"
+                          onClick={() => handleRemove(entry)}
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
