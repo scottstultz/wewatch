@@ -1702,6 +1702,7 @@ div.people-row-photo {
 }
 
 .title-row-body {
+  flex: 1;
   display: grid;
   gap: 3px;
   align-content: start;
@@ -2318,6 +2319,68 @@ div.people-row-photo {
 .show-detail-progress-text {
   font-size: 0.75rem;
   color: #94a3b8;
+}
+
+/* ── Up next (#455) ────────────────────────────────────────── */
+
+.up-next {
+  display: flex;
+  /* In a narrow column the button goes below, instead of squeezing the name */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  max-width: 440px;
+}
+
+.up-next-info {
+  flex: 1 1 120px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.up-next-label,
+.up-next-air-date {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.up-next-episode {
+  color: #e2e8f0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.up-next-btn {
+  flex-shrink: 0;
+  min-width: 112px;
+  padding: 8px 12px;
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  border-radius: 8px;
+  background: rgba(125, 211, 252, 0.1);
+  color: #7dd3fc;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.up-next-btn:hover:not(:disabled) {
+  background: rgba(125, 211, 252, 0.2);
+}
+
+.up-next-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Above the row's stretched link (#451), as a whole so a near miss opens nothing.
+   Without a button the link covers it, and a tap opens the show. */
+.title-row .up-next:has(.up-next-btn) {
+  position: relative;
+  z-index: 1;
+  cursor: default;
 }
 
 /* Season selector */
@@ -3505,6 +3568,7 @@ div.people-row-photo {
 .library-tab,
 .undo-snackbar-btn,
 .bulk-season-btn,
+.up-next-btn,
 .provider-setup-pointer-dismiss {
   position: relative;
 }
@@ -3523,6 +3587,7 @@ div.people-row-photo {
 .library-tab::after,
 .undo-snackbar-btn::after,
 .bulk-season-btn::after,
+.up-next-btn::after,
 .provider-setup-pointer-dismiss::after,
 .title-dismiss-btn::after,
 .search-clear-btn::after,

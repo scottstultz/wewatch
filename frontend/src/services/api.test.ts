@@ -118,3 +118,18 @@ describe('refreshed tokens (#448)', () => {
     expect(getStoredToken()).toBe('rotated')
   })
 })
+
+describe('getWatchlistEntry (#455)', () => {
+  it('reads one entry', async () => {
+    fetchMock.mockResolvedValue(ok({ id: 10 }))
+
+    await expect(api.getWatchlistEntry(1, 10)).resolves.toEqual({ id: 10 })
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/watchlists\/1\/entries\/10$/)
+  })
+
+  it('throws when the request fails', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 }))
+
+    await expect(api.getWatchlistEntry(1, 10)).rejects.toThrow('500')
+  })
+})

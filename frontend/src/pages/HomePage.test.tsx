@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import HomePage from './HomePage'
@@ -8,7 +8,7 @@ import { ReturningNotificationsProvider, useReturningNotifications } from '../co
 import { WatchlistProvider } from '../contexts/WatchlistContext'
 import { getSeenReturning } from '../services/returningSeenStorage'
 import type { ApiClient } from '../services/api'
-import type { ReturningEpisode, WatchlistEntryResponse, WatchlistResponse } from '../types/api'
+import type { EpisodeProgressSummary, ReturningEpisode, WatchlistEntryResponse, WatchlistResponse } from '../types/api'
 
 // Mock at the service layer (#287 convention): fake ApiClient via useApi,
 // real WatchlistProvider on top.
@@ -16,11 +16,17 @@ const mockApi = {
   getWatchlists: vi.fn(),
   getWatchlistEntries: vi.fn(),
   getReturningEpisodes: vi.fn(),
+  getWatchlistEntry: vi.fn(),
+  bulkMarkSeason: vi.fn(),
+  toggleEpisode: vi.fn(),
+  getSeasons: vi.fn(),
+  getSeasonDetail: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
   ...(await importOriginal<typeof import('../contexts/AuthContext')>()),
   useApi: () => mockApi as unknown as ApiClient,
+  useAuth: () => ({ user: { id: 1 } }),
 }))
 
 const watchlist: WatchlistResponse = {
@@ -93,6 +99,7 @@ beforeEach(() => {
   mockApi.getWatchlists.mockResolvedValue([watchlist])
   mockApi.getWatchlistEntries.mockResolvedValue([severanceEntry])
   mockApi.getReturningEpisodes.mockResolvedValue([])
+  mockApi.getSeasons.mockResolvedValue([])
 })
 
 describe('HomePage — Returning this week (#321)', () => {
@@ -175,5 +182,82 @@ describe('HomePage tiles open from a real link (#451)', () => {
     expect(showLinks.map(a => a.getAttribute('href'))).toEqual(Array(2).fill('/library/10?wl=1'))
     expect(screen.getAllByRole('listitem')).toHaveLength(4)
     expect(nestedInteractive(document.body)).toEqual([])
+  })
+})
+
+describe('HomePage up next (#455)', () => {
+  const upTo = (nextEpisode: number): EpisodeProgressSummary => ({
+    watchedCount: nextEpisode - 1, lastWatchedSeason: 1, lastWatchedEpisode: nextEpisode - 1,
+    nextSeason: 1, nextEpisode, nextEpisodeName: `Episode ${nextEpisode}`,
+    nextAirDate: '2020-01-01', nextRuntimeMinutes: 46, showStatus: null,
+  })
+  const started = { ...severanceEntry, episodeProgress: upTo(4) }
+  const markButtons = () => screen.queryAllByRole('button', { name: /^Mark watched/ })
+
+  beforeEach(() => {
+    mockApi.getWatchlistEntries.mockResolvedValue([started])
+    mockApi.getWatchlistEntry.mockResolvedValue({ ...severanceEntry, episodeProgress: upTo(5) })
+    mockApi.bulkMarkSeason.mockResolvedValue(undefined)
+    mockApi.toggleEpisode.mockResolvedValue({ watched: false })
+  })
+
+  it('marks the next episode in one tap, moves on, and can undo it', async () => {
+    renderHome()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark watched: Severance S1E4' }))
+
+    expect(await screen.findByText('S1E5 · Episode 5 · 46m')).toBeInTheDocument()
+    expect(mockApi.bulkMarkSeason).toHaveBeenCalledExactlyOnceWith(1, 10, 1, true, [4])
+
+    mockApi.getWatchlistEntry.mockResolvedValue(started)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(await screen.findByText('S1E4 · Episode 4 · 46m')).toBeInTheDocument()
+    expect(mockApi.toggleEpisode).toHaveBeenCalledExactlyOnceWith(1, 10, 1, 4)
+  })
+
+  it('keeps the episode and says so when saving fails', async () => {
+    mockApi.bulkMarkSeason.mockRejectedValue(new Error('network down'))
+    renderHome()
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Mark watched/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t mark S1E4 watched')
+    expect(screen.getByText(/^S1E4/)).toBeInTheDocument()
+  })
+
+  it('offers the first episode of a show that is not started', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([severanceEntry])
+    mockApi.getSeasons.mockResolvedValue([{ seasonNumber: 1 }])
+    mockApi.getSeasonDetail.mockResolvedValue({
+      episodes: [{ episodeNumber: 1, name: 'Pilot', airDate: '2020-01-01', runtimeMinutes: 50 }],
+    })
+    renderHome()
+
+    expect(await screen.findByRole('button', { name: 'Mark watched: Severance S1E1' })).toBeInTheDocument()
+  })
+
+  it('appears once per show, only under "Continue watching", and never for a movie', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([
+      started,
+      { ...severanceEntry, id: 11, name: 'The Matrix', type: 'MOVIE' },
+      { ...started, id: 12, name: 'Dark', status: 'WANT_TO_WATCH' },
+    ])
+    renderHome()
+
+    await screen.findAllByRole('link', { name: 'Dark' })
+    expect(markButtons()).toHaveLength(1)
+    expect(markButtons()[0].closest('article')).toHaveTextContent('Continue watching')
+    expect(nestedInteractive(document.body)).toEqual([])
+  })
+
+  it('shows a viewer the episode without a button', async () => {
+    mockApi.getWatchlists.mockResolvedValue([
+      { ...watchlist, members: [{ ...watchlist.members[0], role: 'VIEWER' }] },
+    ])
+    renderHome()
+
+    expect(await screen.findByText(/^S1E4/)).toBeInTheDocument()
+    expect(markButtons()).toHaveLength(0)
   })
 })
