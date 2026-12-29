@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { UNDO_WINDOW_MS, useUndoableAction } from './useUndoableAction'
-import { SETTLE_MS, useUpNext } from './useUpNext'
+import { FINISHED_OFFER_MS, SETTLE_MS, useUpNext } from './useUpNext'
 import type { ApiClient } from '../services/api'
 import type { EpisodeProgressSummary, WatchlistEntryResponse } from '../types/api'
 
@@ -225,5 +225,111 @@ describe('useUpNext (#455)', () => {
     })
 
     expect(shown()).toBe('S1E5')
+  })
+})
+
+describe('useUpNext finished shows (#459)', () => {
+  const caughtUp = (overrides: Partial<WatchlistEntryResponse> = {}, showStatus: string | null = 'Ended') => ({
+    ...entryWith({ ...summary(null, showStatus), watchedCount: 4 }),
+    watchlistId: 1, name: 'Severance', status: 'WATCHING' as const, ...overrides,
+  })
+  const seasons = (...counts: number[]) => counts.map((episodeCount, i) => ({ seasonNumber: i + 1, episodeCount }))
+
+  beforeEach(() => {
+    mockApi.getWatchlistEntry.mockResolvedValue(caughtUp())
+    mockApi.getSeasons.mockResolvedValue(seasons(3, 1))
+  })
+
+  it.each(['Ended', 'Canceled'])('reports a show with every episode watched (%s)', async showStatus => {
+    mockApi.getWatchlistEntry.mockResolvedValue(caughtUp({}, showStatus))
+    const { current, mark } = await setup()
+    expect(current().finished).toBeNull()
+
+    await act(mark)
+
+    expect(current().finished).toMatchObject({ id: 10, name: 'Severance' })
+  })
+
+  it.each([
+    ['is returning', caughtUp({}, 'Returning Series')],
+    ['has an unknown status', caughtUp({}, null)],
+    ['is already Watched', caughtUp({ status: 'WATCHED' })],
+  ])('reports nothing, and asks for no seasons, when the show %s', async (_why, latest) => {
+    mockApi.getWatchlistEntry.mockResolvedValue(latest)
+    const { current, mark } = await setup()
+
+    await act(mark)
+
+    expect(current().finished).toBeNull()
+    expect(mockApi.getSeasons).not.toHaveBeenCalled()
+  })
+
+  // "Next" is after the furthest one watched, so ticking only the finale leaves nothing next.
+  it('reports nothing when earlier episodes were skipped', async () => {
+    mockApi.getSeasons.mockResolvedValue(seasons(3, 2))
+    const { current, shown, mark } = await setup()
+
+    await act(mark)
+
+    expect(shown()).toBe('Series complete')
+    expect(current().finished).toBeNull()
+  })
+
+  it.each([
+    ['fail to load', () => mockApi.getSeasons.mockRejectedValue(new Error('network down'))],
+    ['are missing', () => mockApi.getSeasons.mockResolvedValue([])],
+  ])('stays quiet when the seasons %s', async (_why, arrange) => {
+    arrange()
+    const { current, mark } = await setup()
+
+    await act(mark)
+
+    expect(current().finished).toBeNull()
+    expect(current().error).toBeNull()
+  })
+
+  it('withdraws it as soon as the episode is being undone', async () => {
+    const { current, mark } = await setup()
+    await act(mark)
+    mockApi.toggleEpisode.mockReturnValue(new Promise(() => {}))
+
+    await act(async () => current().undo())
+
+    expect(current().finished).toBeNull()
+  })
+
+  it('withdraws it after a while, or when told to', async () => {
+    const { current, mark } = await setup()
+    await act(mark)
+    await act(() => vi.advanceTimersByTimeAsync(FINISHED_OFFER_MS - 1))
+    expect(current().finished).not.toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(current().finished).toBeNull()
+
+    await act(async () => { await current().refresh(entry) })
+    expect(current().finished).not.toBeNull()
+    await act(async () => current().dismissFinished())
+    expect(current().finished).toBeNull()
+  })
+
+  it('does not bring it back with an answer that arrives late', async () => {
+    let answer!: (s: unknown) => void
+    mockApi.getSeasons.mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+    const { current, mark } = await setup()
+    await act(mark)
+
+    await act(async () => current().dismissFinished())
+    await act(async () => answer(seasons(4)))
+
+    expect(current().finished).toBeNull()
+  })
+
+  it('reports nothing for an entry of another list', async () => {
+    mockApi.getWatchlistEntry.mockResolvedValue(caughtUp({ watchlistId: 2 }))
+    const { current, mark } = await setup()
+
+    await act(mark)
+
+    expect(current().finished).toBeNull()
   })
 })

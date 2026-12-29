@@ -1910,6 +1910,26 @@ would mark the following episode.
 the Undo. Undo is a toggle, so after a manual untick it would mark the episode again. The list and
 the button also lock each other while saving.
 
+## Offering to move a finished show to Watched (#459)
+
+When the last unwatched episode of an ended or cancelled show is marked, on the show page or Home,
+the snackbar offers to move the show to Watched. Nothing changes unless that is accepted, and the
+offer goes away after 10 seconds. It is `finished` in `hooks/useUpNext.ts`, checked each time an
+entry is read again after its episodes changed, so opening a finished show offers nothing. Traps:
+
+⚠️ **"Series complete" doesn't mean finished.** The next episode is the one after the furthest
+watched, so ticking only the finale leaves none. `isFinished` (`utils/upNext.ts`) also compares the
+watched count with the seasons' total.
+
+⚠️ **Call `dismissFinished()` before anything new that unwatches episodes or changes the status.** It
+also stops a check already under way from bringing the offer back.
+
+⚠️ **Accepting calls `flush()`**, which withdraws the episode's Undo. Otherwise Undo could leave a
+Watched show with its finale unwatched.
+
+⚠️ **On Home, accepting can bring another show into "Continue watching"**, and its "Up next" must be
+loaded then, since only the first four are loaded with the page.
+
 ## Episodes first on the show page (#457)
 
 `ShowDetailPage` puts the season and its episodes right after the header, then the overview, cast and

@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatEpisodeCode } from '../utils/episodeLabels'
-import { findFirstEpisode, upNextFromEntry } from '../utils/upNext'
+import { findFirstEpisode, isFinished, upNextFromEntry } from '../utils/upNext'
 import type { useUndoableAction } from './useUndoableAction'
 import type { ApiClient } from '../services/api'
 import type { NextEpisode, UpNextState } from '../utils/upNext'
@@ -8,6 +8,9 @@ import type { SeasonSummary, WatchlistEntryResponse } from '../types/api'
 
 /** How long the button stays off after the episode changes, so a double tap can't mark two. */
 export const SETTLE_MS = 600
+
+/** How long the offer to move a finished show to Watched stays (#459). */
+export const FINISHED_OFFER_MS = 10_000
 
 type Phase = 'saving' | 'settling'
 type Undoable = Pick<ReturnType<typeof useUndoableAction>, 'start' | 'flush' | 'showError'>
@@ -32,6 +35,23 @@ export function useUpNext(
   const timersRef = useRef(new Map<number, number>())
   // Per entry, the latest lookup started; older ones must not overwrite it
   const lookupRef = useRef(new Map<number, number>())
+
+  // A show whose last episode was just marked (#459)
+  const [finished, setFinished] = useState<WatchlistEntryResponse | null>(null)
+  // The latest check; an older one must not bring back a withdrawn offer
+  const finishedCheckRef = useRef(0)
+
+  /** Withdraws the offer. Call it before anything that changes the episodes or the status. */
+  const dismissFinished = useCallback(() => {
+    finishedCheckRef.current++
+    setFinished(null)
+  }, [])
+
+  useEffect(() => {
+    if (!finished) return
+    const timer = window.setTimeout(() => setFinished(null), FINISHED_OFFER_MS)
+    return () => window.clearTimeout(timer)
+  }, [finished])
 
   const setPhase = useCallback((entryId: number, phase: Phase | undefined) => {
     window.clearTimeout(timersRef.current.get(entryId))
@@ -66,12 +86,20 @@ export function useUpNext(
 
   /** Asks the server again, after the entry's episodes changed. Rejects if that fails. */
   const refresh = useCallback((entry: WatchlistEntryResponse) => {
+    dismissFinished()
+    const check = finishedCheckRef.current
     return lookUp(entry.id, async () => {
       if (watchlistId == null) return null
       const latest = await api.getWatchlistEntry(watchlistId, entry.id)
+      if (latest.status !== 'WATCHED') {
+        // Not awaited: it's only an offer, and "Up next" shouldn't wait for it
+        isFinished(api, latest)
+          .then(done => { if (done && finishedCheckRef.current === check) setFinished(latest) })
+          .catch(() => { /* the page works without it */ })
+      }
       return upNextFromEntry(latest) ?? findFirstEpisode(api, entry.titleId)
     })
-  }, [api, watchlistId, lookUp])
+  }, [api, watchlistId, lookUp, dismissFinished])
 
   const showFollowing = useCallback(async (entry: WatchlistEntryResponse) => {
     try {
@@ -86,6 +114,7 @@ export function useUpNext(
 
   const undoMark = useCallback(async (entry: WatchlistEntryResponse, { seasonNumber, episodeNumber }: NextEpisode) => {
     if (watchlistId == null) return
+    dismissFinished()
     setPhase(entry.id, 'saving')
     try {
       const toggle = () => api.toggleEpisode(watchlistId, entry.id, seasonNumber, episodeNumber)
@@ -100,12 +129,13 @@ export function useUpNext(
     onChanged?.(seasonNumber, episodeNumber, false)
     await showFollowing(entry)
     settle(entry.id)
-  }, [api, watchlistId, onChanged, setPhase, settle, showError, showFollowing])
+  }, [api, watchlistId, onChanged, dismissFinished, setPhase, settle, showError, showFollowing])
 
   const mark = useCallback(async (entry: WatchlistEntryResponse, episode: NextEpisode) => {
     if (watchlistId == null || phaseRef.current.has(entry.id)) return
     const { seasonNumber, episodeNumber } = episode
     const code = formatEpisodeCode(seasonNumber, episodeNumber)
+    dismissFinished()
     setPhase(entry.id, 'saving')
     showError(null)
 
@@ -138,7 +168,16 @@ export function useUpNext(
       commit: async () => {},
       revert: () => void undoMark(entry, episode),
     })
-  }, [api, watchlistId, flush, start, onChanged, setPhase, settle, showError, showFollowing, undoMark])
+  }, [api, watchlistId, flush, start, onChanged, dismissFinished, setPhase, settle, showError, showFollowing, undoMark])
 
-  return { upNext, phases, load, refresh, mark }
+  return {
+    upNext,
+    phases,
+    load,
+    refresh,
+    mark,
+    // The page may have switched to another list meanwhile
+    finished: finished?.watchlistId === watchlistId ? finished : null,
+    dismissFinished,
+  }
 }

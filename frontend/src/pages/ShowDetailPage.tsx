@@ -97,7 +97,7 @@ function ShowDetailPage() {
     [savedAllProgress, clearedSeason],
   )
   const undoable = useUndoableAction()
-  const { message: undoMessage, error: undoError, start: startUndoable, undo, flush } = undoable
+  const { message: undoMessage, error: undoError, start: startUndoable, undo, flush, showError } = undoable
 
   // Shows an episode marked or unmarked through "Up next" in the list and progress bar (#455)
   const applyWatched = useCallback((seasonNumber: number, episodeNumber: number, watched: boolean) => {
@@ -122,6 +122,8 @@ function ShowDetailPage() {
     load: loadUpNext,
     refresh: refreshUpNext,
     mark: markUpNext,
+    finished,
+    dismissFinished,
   } = useUpNext(api, watchlistId, undoable, applyWatched)
 
   // "More Like This" (#363) — the #358 tab, second consumer. Lazily fetched
@@ -412,6 +414,7 @@ function ShowDetailPage() {
     const prev = progress.get(key)
     const wasWatched = prev?.watched ?? false
 
+    dismissFinished()
     setTogglingEpisodes(s => new Set(s).add(key))
     // The server flips whatever it has saved, so a held "Mark all unwatched"
     // must land first. If it fails, this tick no longer means what it said.
@@ -521,22 +524,40 @@ function ShowDetailPage() {
   // Optimistic with revert. The chip is disabled while saving, so a slow
   // failure can't revert over a newer choice.
 
-  async function handleChangeStatus(newStatus: WatchStatus) {
-    if (!watchlistId || !entry) return
-    setPickingStatus(false)
-    if (newStatus === status) return
+  /** Resolves to false if it couldn't be saved. */
+  async function saveStatus(newStatus: WatchStatus): Promise<boolean> {
+    if (!watchlistId || !entry) return false
+    dismissFinished()
     const previous = status
     setStatus(newStatus)
     setStatusError(null)
     setIsSavingStatus(true)
     try {
       await api.updateWatchlistEntry(watchlistId, entry.id, newStatus)
+      return true
     } catch {
       setStatus(previous)
-      setStatusError('Failed to update status. Try again.')
+      return false
     } finally {
       setIsSavingStatus(false)
     }
+  }
+
+  async function handleChangeStatus(newStatus: WatchStatus) {
+    setPickingStatus(false)
+    if (newStatus === status) return
+    if (!(await saveStatus(newStatus))) setStatusError('Failed to update status. Try again.')
+  }
+
+  // ── Finished show (#459) ───────────────────────────────────
+
+  async function handleMoveToWatched(name: string) {
+    setPickingStatus(false)
+    showError(null)
+    // Withdraws the Undo of the last episode, which would leave it unwatched
+    void flush()
+    // Reported in the snackbar, since the header may be scrolled away
+    if (!(await saveStatus('WATCHED'))) showError(`Couldn’t move ${name} to Watched. Please try again.`)
   }
 
   // ── Bulk mark season ───────────────────────────────────────
@@ -573,6 +594,7 @@ function ShowDetailPage() {
   // original watchedAt, which decides the season this page opens on.
   function handleMarkSeasonUnwatched() {
     if (!watchlistId || !entry || activeSeason == null) return
+    dismissFinished()
     const season = activeSeason
     const seasonName = seasons.find(s => s.seasonNumber === season)?.name ?? 'season'
     const epNumbers = episodes.map(ep => ep.episodeNumber)
@@ -615,6 +637,9 @@ function ShowDetailPage() {
   }
 
   if (!entry) return null
+
+  const showName = entry.name ?? 'this show'
+  const offerWatched = canEdit && finished?.id === entry.id && status !== 'WATCHED' && !isSavingStatus
 
   const activeSeasonData = seasons.find(s => s.seasonNumber === activeSeason)
 
@@ -880,7 +905,16 @@ function ShowDetailPage() {
 
       {!detailsFirst && details}
 
-      <UndoSnackbar message={undoMessage} onUndo={undo} error={undoError} />
+      <UndoSnackbar
+        message={undoMessage}
+        onUndo={undo}
+        error={undoError}
+        offer={offerWatched ? {
+          message: `Finished ${showName}. Move to Watched?`,
+          actionLabel: 'Move',
+          onAccept: () => void handleMoveToWatched(showName),
+        } : null}
+      />
     </div>
   )
 }
