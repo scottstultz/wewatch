@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import ShowDetailPage from './ShowDetailPage'
 import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
+import { FINISHED_OFFER_MS } from '../hooks/useUpNext'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
 import type {
@@ -1032,5 +1033,183 @@ describe('ShowDetailPage episodes first (#457)', () => {
     expect(screen.getByRole('button', { name: 'Remove thumbs up' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Select season' })).toHaveValue('2')
     expect(mockApi.getSeasonDetail).toHaveBeenCalledTimes(loads)
+  })
+})
+
+describe('ShowDetailPage finished shows (#459)', () => {
+  // A small stand-in for the server: an ended show with one season of three
+  let watched: Set<number>
+  let base: WatchlistEntryResponse
+  let role: MemberRole
+  const row = (episodeNumber: number): EpisodeProgress => ({
+    id: episodeNumber, watchlistEntryId: 10, seasonNumber: 1, episodeNumber, watched: watched.has(episodeNumber), watchedAt: null,
+  })
+  const serverEntry = (): WatchlistEntryResponse => {
+    if (watched.size === 0) return base
+    const last = Math.max(...watched)
+    const next = last < 3 ? last + 1 : null
+    return {
+      ...base,
+      episodeProgress: {
+        watchedCount: watched.size, lastWatchedSeason: 1, lastWatchedEpisode: last,
+        nextSeason: next && 1, nextEpisode: next, nextEpisodeName: null, nextAirDate: next ? '2020-01-01' : null,
+        nextRuntimeMinutes: null, showStatus: next ? null : 'Ended',
+      },
+    }
+  }
+  const OFFER = 'Finished Game of Thrones. Move to Watched?'
+  const click = (el: HTMLElement) => act(async () => { fireEvent.click(el) })
+  const statusChip = (label: string) => screen.queryByRole('button', { name: `Status: ${label}. Tap to change.` })
+  const tick = (n: number) => click(episodeRow(n))
+  const accept = () => click(screen.getByRole('button', { name: 'Move' }))
+
+  async function renderShow(...initiallyWatched: number[]) {
+    watched = new Set(initiallyWatched)
+    renderPage()
+    for (let i = 0; i < 6; i++) await act(async () => {})
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    base = entry
+    role = 'OWNER'
+    mockApi.getWatchlists.mockImplementation(async () => [
+      { ...watchlist, members: [{ ...watchlist.members[0], role }] },
+    ])
+    mockApi.getWatchlistEntries.mockImplementation(async () => [serverEntry()])
+    mockApi.getWatchlistEntry.mockImplementation(async () => serverEntry())
+    mockApi.updateWatchlistEntry.mockReset().mockResolvedValue(undefined)
+    mockApi.getSeasons.mockResolvedValue([
+      { seasonNumber: 1, name: 'Season 1', episodeCount: 3, posterUrl: null, airDate: null },
+    ])
+    mockApi.getSeasonDetail.mockResolvedValue({
+      seasonNumber: 1, name: 'Season 1', overview: null, posterUrl: null,
+      episodes: [1, 2, 3].map(n => ({
+        episodeNumber: n, name: `Episode ${n}`, overview: null, airDate: '2020-01-01', stillUrl: null, runtimeMinutes: null,
+      })),
+    })
+    mockApi.getEpisodeProgress.mockImplementation(async () => [...watched].map(row))
+    mockApi.bulkMarkSeason.mockImplementation(async (_wl, _id, _season, value: boolean, numbers: number[]) => {
+      if (value) numbers.forEach(n => watched.add(n))
+      else watched.clear()
+    })
+    mockApi.toggleEpisode.mockImplementation(async (_wl, _id, _season, n: number) => {
+      if (!watched.delete(n)) watched.add(n)
+      return row(n)
+    })
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([
+    ['a tick', [1, 2], () => tick(3)],
+    ['filling the last gap', [1, 3], () => tick(2)],
+    ['"Mark watched"', [1, 2], () => click(screen.getByRole('button', { name: /^Mark watched/ }))],
+    ['"Mark all watched"', [1], () => click(screen.getByRole('button', { name: 'Mark all watched' }))],
+  ])('offers to move the show after %s completes it', async (_how, before, finish) => {
+    await renderShow(...before)
+    expect(screen.queryByText(OFFER)).toBeNull()
+
+    await finish()
+
+    expect(screen.getByText(OFFER)).toBeInTheDocument()
+  })
+
+  it('moves it in one tap, without reloading the episodes', async () => {
+    await renderShow(1, 2)
+    await tick(3)
+    const seasonLoads = mockApi.getSeasonDetail.mock.calls.length
+
+    await accept()
+
+    expect(mockApi.updateWatchlistEntry).toHaveBeenCalledExactlyOnceWith(1, 10, 'WATCHED')
+    expect(statusChip('Watched')).toBeInTheDocument()
+    expect(screen.queryByText(OFFER)).toBeNull()
+    expect(mockApi.getSeasonDetail).toHaveBeenCalledTimes(seasonLoads)
+  })
+
+  // Undo would leave a Watched show with its finale unwatched.
+  it('takes Undo away once accepted', async () => {
+    await renderShow(1, 2)
+    await click(screen.getByRole('button', { name: /^Mark watched/ }))
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+
+    await accept()
+
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(watched.size).toBe(3)
+  })
+
+  it('goes back to the old status and says so when moving fails', async () => {
+    mockApi.updateWatchlistEntry.mockRejectedValue(new Error('network down'))
+    await renderShow(1, 2)
+    await tick(3)
+
+    await accept()
+
+    expect(statusChip('Watching')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t move Game of Thrones to Watched. Please try again.')
+  })
+
+  it('changes nothing when ignored', async () => {
+    await renderShow(1, 2)
+    await tick(3)
+    expect(screen.getByText(OFFER)).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(FINISHED_OFFER_MS))
+
+    expect(screen.queryByText(OFFER)).toBeNull()
+    expect(statusChip('Watching')).toBeInTheDocument()
+    expect(mockApi.updateWatchlistEntry).not.toHaveBeenCalled()
+  })
+
+  it('withdraws the offer while an episode is being unticked', async () => {
+    await renderShow(1, 2)
+    await tick(3)
+    expect(screen.getByText(OFFER)).toBeInTheDocument()
+    mockApi.toggleEpisode.mockReturnValue(new Promise(() => {}))
+
+    await tick(3)
+
+    expect(screen.queryByText(OFFER)).toBeNull()
+  })
+
+  it('withdraws the offer when the season is marked unwatched', async () => {
+    await renderShow(1, 2)
+    await tick(3)
+    expect(screen.getByText(OFFER)).toBeInTheDocument()
+
+    await click(screen.getByRole('button', { name: 'Mark all unwatched' }))
+
+    expect(screen.queryByText(OFFER)).toBeNull()
+  })
+
+  it('withdraws the offer when the status is changed by hand', async () => {
+    await renderShow(1, 2)
+    await tick(3)
+    expect(screen.getByText(OFFER)).toBeInTheDocument()
+
+    await click(statusChip('Watching')!)
+    await click(screen.getByRole('button', { name: 'Want to Watch' }))
+
+    expect(screen.queryByText(OFFER)).toBeNull()
+  })
+
+  it('offers nothing for a show that is already Watched', async () => {
+    base = { ...entry, status: 'WATCHED' }
+    await renderShow(1, 2)
+
+    await tick(3)
+
+    expect(screen.queryByText(OFFER)).toBeNull()
+  })
+
+  it('offers nothing when a finished show is only opened, or to a viewer', async () => {
+    role = 'VIEWER'
+    await renderShow(1, 2, 3)
+
+    expect(screen.getByText('Series complete')).toBeInTheDocument()
+    await tick(3)
+    expect(mockApi.toggleEpisode).not.toHaveBeenCalled()
+    expect(screen.queryByText(OFFER)).toBeNull()
   })
 })

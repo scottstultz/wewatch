@@ -71,7 +71,7 @@ function HomePage() {
   const [showTonight, setShowTonight] = useState(false)
   const canEdit = useCanEdit(selectedWatchlistId)
   const undoable = useUndoableAction()
-  const { upNext, phases, load: loadUpNext, mark } = useUpNext(api, selectedWatchlistId, undoable)
+  const { upNext, phases, load: loadUpNext, mark, finished, dismissFinished } = useUpNext(api, selectedWatchlistId, undoable)
 
   useEffect(() => {
     if (!selectedWatchlist) return
@@ -96,6 +96,29 @@ function HomePage() {
   useEffect(() => {
     if (returning.length > 0) markAllSeen()
   }, [returning, markAllSeen])
+
+  const finishedName = finished?.name ?? 'this show'
+
+  async function handleMoveToWatched({ id, watchlistId, name }: WatchlistEntryResponse) {
+    const setStatus = (status: WatchStatus) => (all: WatchlistEntryResponse[]) =>
+      all.map(e => (e.id === id ? { ...e, status } : e))
+    dismissFinished()
+    undoable.showError(null)
+    // Withdraws the Undo of the last episode, which would leave it unwatched
+    void undoable.flush()
+
+    const shown = new Set(continueWatchingFrom(entries).map(e => e.id))
+    setEntries(setStatus('WATCHED'))
+    // Another show can move up into "Continue watching", and has no "Up next" yet
+    loadUpNext(continueWatchingFrom(setStatus('WATCHED')(entries)).filter(e => !shown.has(e.id)))
+    try {
+      await api.updateWatchlistEntry(watchlistId, id, 'WATCHED')
+    } catch {
+      // Only shows being watched can be marked on this page
+      setEntries(setStatus('WATCHING'))
+      undoable.showError(`Couldn’t move ${name ?? 'this show'} to Watched. Please try again.`)
+    }
+  }
 
   const hasEntries = !isLoading && !error && entries.length > 0
   const continueWatching = continueWatchingFrom(entries)
@@ -205,7 +228,16 @@ function HomePage() {
         />
       )}
 
-      <UndoSnackbar message={undoable.message} onUndo={undoable.undo} error={undoable.error} />
+      <UndoSnackbar
+        message={undoable.message}
+        onUndo={undoable.undo}
+        error={undoable.error}
+        offer={canEdit && finished ? {
+          message: `Finished ${finishedName}. Move to Watched?`,
+          actionLabel: 'Move',
+          onAccept: () => void handleMoveToWatched(finished),
+        } : null}
+      />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { caughtUpLabel } from './episodeLabels'
+import { caughtUpLabel, hasEnded } from './episodeLabels'
 import type { ApiClient } from '../services/api'
 import type { SeasonSummary, WatchlistEntryResponse } from '../types/api'
 
@@ -28,6 +28,16 @@ export function upNextFromEntry({ episodeProgress: p }: WatchlistEntryResponse):
       runtimeMinutes: p.nextRuntimeMinutes,
     },
   }
+}
+
+/**
+ * Whether every episode of an ended show is watched (#459). Having no next episode
+ * isn't enough: that also happens when only the finale was ticked.
+ */
+export async function isFinished(api: ApiClient, { titleId, episodeProgress: p }: WatchlistEntryResponse): Promise<boolean> {
+  if (!p || p.nextEpisode != null || !hasEnded(p)) return false
+  const total = (await api.getSeasons(titleId)).reduce((sum, s) => sum + s.episodeCount, 0)
+  return total > 0 && p.watchedCount >= total
 }
 
 /** The very first episode: a show that isn't started has no `episodeProgress` to read it from. */

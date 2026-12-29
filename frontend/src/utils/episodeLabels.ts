@@ -26,7 +26,12 @@ export function isFutureDate(dateStr: string | null): boolean {
   }
 }
 
+/** No more episodes are coming. The status is only known for a show with no next episode. */
+export function hasEnded({ showStatus }: EpisodeProgressSummary): boolean {
+  return showStatus === 'Ended' || showStatus === 'Canceled'
+}
+
 /** What to say about a show with no next episode. */
-export function caughtUpLabel({ showStatus }: EpisodeProgressSummary): string {
-  return showStatus === 'Ended' || showStatus === 'Canceled' ? 'Series complete' : 'All caught up'
+export function caughtUpLabel(progress: EpisodeProgressSummary): string {
+  return hasEnded(progress) ? 'Series complete' : 'All caught up'
 }

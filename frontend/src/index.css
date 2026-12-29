@@ -1481,6 +1481,12 @@ div.people-row-photo {
   white-space: nowrap;
 }
 
+/* An offer is a question, so a long title must not cut it off (#459) */
+.undo-snackbar-text-wrap {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .undo-snackbar-btn {
   border: none;
   background: none;

@@ -23,6 +23,7 @@ const mockApi = {
   getSeasons: vi.fn(),
   getSeasonDetail: vi.fn(),
   getTonightCandidates: vi.fn(),
+  updateWatchlistEntry: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -319,5 +320,69 @@ describe('HomePage content first (#456)', () => {
     expect(await screen.findByText('Failed to load watchlist data.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Find something in Discover' })).not.toBeInTheDocument()
     expect(screen.queryByText('Nothing in progress yet.')).not.toBeInTheDocument()
+  })
+})
+
+describe('HomePage finished shows (#459)', () => {
+  const progress = (nextEpisode: number | null, showStatus: string | null = null): EpisodeProgressSummary => ({
+    watchedCount: nextEpisode ? nextEpisode - 1 : 9, lastWatchedSeason: 1, lastWatchedEpisode: nextEpisode ? nextEpisode - 1 : 9,
+    nextSeason: nextEpisode && 1, nextEpisode, nextEpisodeName: null,
+    nextAirDate: nextEpisode ? '2020-01-01' : null, nextRuntimeMinutes: null, showStatus,
+  })
+  const last = { ...severanceEntry, updatedAt: '2026-02-01T00:00:00Z', episodeProgress: progress(9) }
+  const others = [1, 2, 3, 4].map(n => ({
+    ...severanceEntry, id: 20 + n, externalId: `${n}`, name: `Show ${n}`,
+    updatedAt: `2026-01-0${9 - n}T00:00:00Z`, episodeProgress: progress(2),
+  }))
+  const OFFER = 'Finished Severance. Move to Watched?'
+  const panel = (name: string) => screen.getByRole('heading', { name }).closest('article')!
+
+  async function finishAndAccept() {
+    renderHome()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark watched: Severance S1E9' }))
+    expect(await screen.findByText(OFFER)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+  }
+
+  beforeEach(() => {
+    mockApi.getWatchlistEntries.mockResolvedValue([last, ...others])
+    mockApi.getWatchlistEntry.mockResolvedValue({ ...last, episodeProgress: progress(null, 'Ended') })
+    mockApi.getSeasons.mockResolvedValue([{ seasonNumber: 1, episodeCount: 9 }])
+    mockApi.bulkMarkSeason.mockResolvedValue(undefined)
+    mockApi.updateWatchlistEntry.mockReset().mockResolvedValue(undefined)
+  })
+
+  it('moves the show everywhere on the page', async () => {
+    await finishAndAccept()
+
+    expect(mockApi.updateWatchlistEntry).toHaveBeenCalledExactlyOnceWith(1, 10, 'WATCHED')
+    expect(within(panel('Continue watching')).queryByRole('link', { name: 'Severance' })).toBeNull()
+    expect(screen.getByRole('link', { name: '4 Watching' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '1 Watched' })).toBeInTheDocument()
+    const recent = within(panel('Recently added')).getByRole('link', { name: 'Severance' }).closest('li')!
+    expect(within(recent).getByText('Watched')).toBeInTheDocument()
+    expect(screen.queryByText(OFFER)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('gives the show that takes its place an "Up next" too', async () => {
+    renderHome()
+    await screen.findByRole('button', { name: 'Mark watched: Show 3 S1E2' })
+    expect(screen.queryByRole('button', { name: 'Mark watched: Show 4 S1E2' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark watched: Severance S1E9' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Move' }))
+
+    expect(await screen.findByRole('button', { name: 'Mark watched: Show 4 S1E2' })).toBeInTheDocument()
+  })
+
+  it('puts it back and says so when moving fails', async () => {
+    mockApi.updateWatchlistEntry.mockRejectedValue(new Error('network down'))
+
+    await finishAndAccept()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t move Severance to Watched. Please try again.')
+    expect(within(panel('Continue watching')).getByRole('link', { name: 'Severance' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '5 Watching' })).toBeInTheDocument()
   })
 })
