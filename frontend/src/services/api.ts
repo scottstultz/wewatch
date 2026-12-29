@@ -389,6 +389,12 @@ export function createApiClient(token: string, onUnauthorized: () => void) {
       return response.json() as Promise<WatchlistEntryResponse>
     },
 
+    async getWatchlistEntry(watchlistId: number, entryId: number): Promise<WatchlistEntryResponse> {
+      const response = await authedFetch(`${BASE_URL}/watchlists/${watchlistId}/entries/${entryId}`)
+      if (!response.ok) throw new Error(`Failed to fetch watchlist entry: ${response.status}`)
+      return response.json() as Promise<WatchlistEntryResponse>
+    },
+
     async updateWatchlistEntry(
       watchlistId: number,
       entryId: number,

@@ -32,6 +32,7 @@ const mockApi = {
   updateWatchlistEntry: vi.fn(),
   bulkMarkSeason: vi.fn(),
   toggleEpisode: vi.fn(),
+  getWatchlistEntry: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -147,6 +148,7 @@ beforeEach(() => {
   mockApi.getSeasonDetail.mockResolvedValue({ seasonNumber: 1, name: 'Season 1', overview: null, posterUrl: null, episodes: [] })
   mockApi.getEpisodeProgress.mockResolvedValue([])
   mockApi.getRecommendations.mockResolvedValue([])
+  mockApi.getWatchlistEntry.mockResolvedValue(entry)
 })
 
 describe('ShowDetailPage "Where to watch" (#390)', () => {
@@ -593,5 +595,176 @@ describe('ShowDetailPage role check (#449)', () => {
 
     await screen.findByRole('button', { name: /^Status: Watching/ })
     expect(screen.queryByText(/You can only view this list/)).not.toBeInTheDocument()
+  })
+})
+
+describe('ShowDetailPage up next (#455)', () => {
+  // A small stand-in for the server: one season of four, "next" is after the furthest watched
+  let watched: Set<number>
+  let role: MemberRole
+  const row = (episodeNumber: number): EpisodeProgress => ({
+    id: episodeNumber, watchlistEntryId: 10, seasonNumber: 1, episodeNumber, watched: watched.has(episodeNumber), watchedAt: null,
+  })
+  const serverEntry = (): WatchlistEntryResponse => {
+    const last = Math.max(...watched)
+    if (watched.size === 0) return entry
+    const next = last < 4 ? last + 1 : null
+    return {
+      ...entry,
+      episodeProgress: {
+        watchedCount: watched.size, lastWatchedSeason: 1, lastWatchedEpisode: last,
+        nextSeason: next && 1, nextEpisode: next, nextEpisodeName: next ? `Episode ${next}` : null,
+        nextAirDate: next ? '2020-01-01' : null, nextRuntimeMinutes: null, showStatus: null,
+      },
+    }
+  }
+
+  const markNext = (n: number) => screen.queryByRole('button', { name: `Mark watched: Game of Thrones S1E${n}` })
+  const tick = (n: number) => screen.getByRole('button', { name: new RegExp(`ark episode ${n} as watched`) })
+  const isWatched = (n: number) => tick(n).getAttribute('aria-label')!.startsWith('Unmark')
+  const click = (el: HTMLElement) => act(async () => { fireEvent.click(el) })
+
+  async function renderShow(...initiallyWatched: number[]) {
+    watched = new Set(initiallyWatched)
+    renderPage()
+    for (let i = 0; i < 6; i++) await act(async () => {})
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    role = 'OWNER'
+    mockApi.getWatchlists.mockImplementation(async () => [
+      { ...watchlist, members: [{ ...watchlist.members[0], role }] },
+    ])
+    mockApi.getWatchlistEntries.mockImplementation(async () => [serverEntry()])
+    mockApi.getWatchlistEntry.mockImplementation(async () => serverEntry())
+    mockApi.getSeasons.mockResolvedValue([
+      { seasonNumber: 1, name: 'Season 1', episodeCount: 4, posterUrl: null, airDate: null },
+    ])
+    mockApi.getSeasonDetail.mockResolvedValue({
+      seasonNumber: 1, name: 'Season 1', overview: null, posterUrl: null,
+      episodes: [1, 2, 3, 4].map(n => ({
+        episodeNumber: n, name: `Episode ${n}`, overview: null, airDate: '2020-01-01', stillUrl: null, runtimeMinutes: null,
+      })),
+    })
+    mockApi.getEpisodeProgress.mockImplementation(async () => [...watched].map(row))
+    mockApi.bulkMarkSeason.mockImplementation(async (_wl, _id, _season, value: boolean, numbers: number[]) => {
+      if (value) numbers.forEach(n => watched.add(n))
+      else watched.clear()
+    })
+    mockApi.toggleEpisode.mockImplementation(async (_wl, _id, _season, n: number) => {
+      if (!watched.delete(n)) watched.add(n)
+      return row(n)
+    })
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('updates the episode list and progress bar after marking and after Undo', async () => {
+    await renderShow(1)
+    expect(screen.getByText('1 / 4 episodes (25%)')).toBeInTheDocument()
+
+    await click(markNext(2)!)
+    expect(isWatched(2)).toBe(true)
+    expect(screen.getByText('2 / 4 episodes (50%)')).toBeInTheDocument()
+    expect(markNext(3)).toBeInTheDocument()
+
+    await click(screen.getByRole('button', { name: 'Undo' }))
+    expect(isWatched(2)).toBe(false)
+    expect(screen.getByText('1 / 4 episodes (25%)')).toBeInTheDocument()
+    expect(markNext(2)).toBeInTheDocument()
+    // Nothing on the page was loaded again
+    expect(mockApi.getSeasons).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the viewer is caught up after the last episode', async () => {
+    await renderShow(1, 2, 3)
+
+    await click(markNext(4)!)
+
+    expect(screen.getByText('All caught up')).toBeInTheDocument()
+  })
+
+  it('starts a show from its first episode without loading the seasons twice', async () => {
+    await renderShow()
+
+    await click(markNext(1)!)
+
+    expect(markNext(2)).toBeInTheDocument()
+    expect(mockApi.getSeasons).toHaveBeenCalledTimes(1)
+  })
+
+  it('follows changes made in the episode list', async () => {
+    await renderShow(1)
+
+    await click(tick(2))
+    expect(markNext(3)).toBeInTheDocument()
+
+    await click(screen.getByRole('button', { name: 'Mark all watched' }))
+    expect(screen.getByText('All caught up')).toBeInTheDocument()
+  })
+
+  // Undo is a toggle, so it would mark an episode that was unticked by hand.
+  it('withdraws Undo when the list is changed by hand', async () => {
+    await renderShow(1)
+    await click(markNext(2)!)
+
+    await click(tick(2))
+
+    expect(isWatched(2)).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('withdraws Undo when the whole season is marked', async () => {
+    await renderShow(1)
+    await click(markNext(2)!)
+
+    await click(screen.getByRole('button', { name: 'Mark all watched' }))
+
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('saves a held "Mark all unwatched" before marking', async () => {
+    await renderShow(1, 2)
+    await click(screen.getByRole('button', { name: 'Mark all unwatched' }))
+
+    await click(markNext(3)!)
+
+    expect(mockApi.bulkMarkSeason.mock.calls.map(c => c[3])).toEqual([false, true])
+    expect([1, 2, 3].map(isWatched)).toEqual([false, false, true])
+  })
+
+  it('goes back to the first episode once a cleared season is saved', async () => {
+    await renderShow(1, 2)
+    await click(screen.getByRole('button', { name: 'Mark all unwatched' }))
+
+    await act(() => vi.advanceTimersByTimeAsync(UNDO_WINDOW_MS))
+
+    expect(markNext(1)).toBeInTheDocument()
+  })
+
+  // Both would write the same episode, and the checkbox is a toggle.
+  it('locks the list while saving, and the button while a tick is saving', async () => {
+    await renderShow(1)
+    let finish!: () => void
+    mockApi.bulkMarkSeason.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    await click(markNext(2)!)
+    expect(tick(2)).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Mark all watched' })).toBeDisabled()
+    watched.add(2)
+    await act(async () => finish())
+    expect(tick(2)).toBeEnabled()
+
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    mockApi.toggleEpisode.mockReturnValueOnce(new Promise(() => {}))
+    await click(tick(3))
+    expect(markNext(3)).toBeDisabled()
+  })
+
+  it('shows a viewer the next episode without a button', async () => {
+    role = 'VIEWER'
+    await renderShow(1)
+
+    expect(screen.getByText('S1E2 · Episode 2')).toBeInTheDocument()
+    expect(markNext(2)).toBeNull()
   })
 })

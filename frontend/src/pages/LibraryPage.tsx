@@ -14,7 +14,7 @@ import ThumbsRating from '../components/ThumbsRating'
 import UndoSnackbar from '../components/UndoSnackbar'
 import { useCanEdit } from '../hooks/useCanEdit'
 import { useUndoableAction } from '../hooks/useUndoableAction'
-import { formatUpcomingDate } from '../utils/episodeLabels'
+import { caughtUpLabel, formatUpcomingDate, isFutureDate } from '../utils/episodeLabels'
 import { mergeGenreCatalog, presentGenres } from '../utils/genreCatalog'
 import { entryLink } from '../utils/titleLinks'
 import type { GenreCatalog, TitleRating, WatchlistEntryResponse, WatchProvider, WatchStatus } from '../types/api'
@@ -26,15 +26,6 @@ const STATUS_TABS: { value: WatchStatus | 'ALL'; label: string }[] = [
   { value: 'WATCHED', label: 'Watched' },
 ]
 
-function isFutureDate(dateStr: string | null): boolean {
-  if (!dateStr) return false
-  try {
-    return new Date(dateStr + 'T00:00:00') > new Date()
-  } catch {
-    return false
-  }
-}
-
 function episodeProgressLabel(ep: import('../types/api').EpisodeProgressSummary): string {
   if (ep.nextSeason != null && ep.nextEpisode != null) {
     let label = `Up next: S${ep.nextSeason} E${ep.nextEpisode}`
@@ -43,9 +34,7 @@ function episodeProgressLabel(ep: import('../types/api').EpisodeProgressSummary)
     return label
   }
   if (ep.watchedCount > 0) {
-    const ended = ep.showStatus === 'Ended' || ep.showStatus === 'Canceled'
-    const prefix = ended ? 'Series complete' : 'All caught up'
-    return `${prefix} · ${ep.watchedCount} watched`
+    return `${caughtUpLabel(ep)} · ${ep.watchedCount} watched`
   }
   return 'Episodes'
 }

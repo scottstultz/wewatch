@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import UndoSnackbar from '../components/UndoSnackbar'
+import UpNext from '../components/UpNext'
 import { useApi } from '../contexts/AuthContext'
 import { useReturningNotifications } from '../contexts/ReturningNotificationsContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
+import { useCanEdit } from '../hooks/useCanEdit'
+import { useUndoableAction } from '../hooks/useUndoableAction'
+import { useUpNext } from '../hooks/useUpNext'
 import { formatEpisodeCode, formatUpcomingDate } from '../utils/episodeLabels'
 import { entryLink } from '../utils/titleLinks'
 import type { ReturningEpisode, WatchlistEntryResponse } from '../types/api'
@@ -12,9 +17,17 @@ interface TileRowProps {
   watchlistId: number | null
   showStatusBadge?: boolean
   subtitle?: string
+  children?: ReactNode
 }
 
-function TileRow({ entry, watchlistId, showStatusBadge, subtitle }: TileRowProps) {
+function continueWatchingFrom(entries: WatchlistEntryResponse[]) {
+  return entries
+    .filter(e => e.status === 'WATCHING')
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 4)
+}
+
+function TileRow({ entry, watchlistId, showStatusBadge, subtitle, children }: TileRowProps) {
   const link = entryLink(entry, watchlistId)
   return (
     <li className={`title-row${link ? ' title-row-clickable' : ''}`}>
@@ -36,6 +49,7 @@ function TileRow({ entry, watchlistId, showStatusBadge, subtitle }: TileRowProps
             {entry.status === 'WANT_TO_WATCH' ? 'Want to Watch' : entry.status === 'WATCHING' ? 'Watching' : 'Watched'}
           </span>
         )}
+        {children}
       </div>
     </li>
   )
@@ -50,6 +64,9 @@ function HomePage() {
   const [entries, setEntries] = useState<WatchlistEntryResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const canEdit = useCanEdit(selectedWatchlistId)
+  const undoable = useUndoableAction()
+  const { upNext, phases, load: loadUpNext, mark } = useUpNext(api, selectedWatchlistId, undoable)
 
   useEffect(() => {
     if (!selectedWatchlist) return
@@ -59,12 +76,16 @@ function HomePage() {
     setError(null)
 
     api.getWatchlistEntries(selectedWatchlist.id)
-      .then(data => { if (!cancelled) setEntries(data) })
+      .then(data => {
+        if (cancelled) return
+        setEntries(data)
+        loadUpNext(continueWatchingFrom(data))
+      })
       .catch(() => { if (!cancelled) setError('Failed to load watchlist data.') })
       .finally(() => { if (!cancelled) setIsLoading(false) })
 
     return () => { cancelled = true }
-  }, [api, selectedWatchlist])
+  }, [api, selectedWatchlist, loadUpNext])
 
   // Landing on Home with returning data present counts as viewing the panel: clear the nav badge.
   useEffect(() => {
@@ -75,10 +96,7 @@ function HomePage() {
   const watchingCount = entries.filter(e => e.status === 'WATCHING').length
   const watchedCount = entries.filter(e => e.status === 'WATCHED').length
 
-  const continueWatching = entries
-    .filter(e => e.status === 'WATCHING')
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, 4)
+  const continueWatching = continueWatchingFrom(entries)
 
   const recentlyAdded = [...entries]
     .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
@@ -144,7 +162,15 @@ function HomePage() {
           ) : (
             <ul className="title-row-list">
               {continueWatching.map(entry => (
-                <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId} />
+                <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId}>
+                  <UpNext
+                    state={upNext[entry.id]}
+                    showName={entry.name}
+                    canEdit={canEdit}
+                    phase={phases[entry.id]}
+                    onMark={episode => void mark(entry, episode)}
+                  />
+                </TileRow>
               ))}
             </ul>
           )}
@@ -165,6 +191,8 @@ function HomePage() {
           )}
         </article>
       </section>
+
+      <UndoSnackbar message={undoable.message} onUndo={undoable.undo} error={undoable.error} />
     </div>
   )
 }

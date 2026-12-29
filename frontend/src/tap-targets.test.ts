@@ -21,6 +21,7 @@ const IN_FLOW = [
   'library-tab',
   'undo-snackbar-btn',
   'bulk-season-btn',
+  'up-next-btn',
   'provider-setup-pointer-dismiss',
 ]
 const PINNED = ['title-dismiss-btn', 'search-clear-btn', 'list-manage-close']

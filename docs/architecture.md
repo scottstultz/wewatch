@@ -1882,6 +1882,34 @@ every `watched_at`, the latest of which decides the season the show page opens o
 Discover's "Not interested" shares only the `UndoSnackbar` component. It still saves at once,
 because its undo is a real endpoint (#268).
 
+## Up next (#455)
+
+Home's "Continue watching" and the top of the show page show the next episode with "Mark watched".
+`hooks/useUpNext.ts` finds and marks it, `components/UpNext.tsx` shows it, and the backend is
+unchanged. "Next" is the server's answer, `episodeProgress` on the entry: the episode after the
+furthest one watched. A show that isn't started has no `episodeProgress`, so its first episode is
+looked up from its seasons.
+
+Marking saves at once, unlike the held actions above, because only the server knows what follows.
+The page then reads the entry again (`GET /entries/{id}`). Undo has no dates to lose, since the
+episode was unwatched before. Traps:
+
+⚠️ **Mark with the bulk PUT, undo with the PATCH toggle.** A repeated toggle would unmark the
+episode. A bulk PUT with `watched: false` ignores its episode numbers and clears the whole season.
+
+⚠️ **Don't use the bulk PUT's response.** The update query bypasses the rows already loaded in that
+transaction, so they can come back with their old values. Read the progress again.
+
+⚠️ **The PUT skips unaired episodes without an error** (#239). If the same episode is still next
+afterwards, it wasn't marked, and the page says so.
+
+⚠️ **The button stays off for 600ms after the episode changes**, or the second half of a double tap
+would mark the following episode.
+
+⚠️ **On the show page, anything that changes the list must call `flush()` first**, which withdraws
+the Undo. Undo is a toggle, so after a manual untick it would mark the episode again. The list and
+the button also lock each other while saving.
+
 ## Title cards open from links (#451)
 
 Every title on Discover, Library, Home, person pages and "More Like This" opens from a `<Link>` on

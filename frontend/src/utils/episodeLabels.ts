@@ -1,3 +1,5 @@
+import type { EpisodeProgressSummary } from '../types/api'
+
 // Shared episode/air-date labels (#321). formatUpcomingDate moved here from
 // LibraryPage when the Home "Returning this week" panel needed the identical format —
 // the two surfaces showing the same air date in different words would read as a bug.
@@ -13,4 +15,18 @@ export function formatUpcomingDate(dateStr: string): string {
 
 export function formatEpisodeCode(season: number, episode: number): string {
   return `S${season}E${episode}`
+}
+
+export function isFutureDate(dateStr: string | null): boolean {
+  if (!dateStr) return false
+  try {
+    return new Date(dateStr + 'T00:00:00') > new Date()
+  } catch {
+    return false
+  }
+}
+
+/** What to say about a show with no next episode. */
+export function caughtUpLabel({ showStatus }: EpisodeProgressSummary): string {
+  return showStatus === 'Ended' || showStatus === 'Canceled' ? 'Series complete' : 'All caught up'
 }

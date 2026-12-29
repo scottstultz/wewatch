@@ -75,6 +75,11 @@ export function useUndoableAction() {
     takePending()?.revert()
   }, [takePending])
 
+  /** Shows a failure that didn't come from a held action, or clears the current one. */
+  const showError = useCallback((error: string | null) => {
+    setFailure(error == null ? null : { message: error })
+  }, [])
+
   useEffect(() => {
     const onLeave = () => void flush()
     const onVisibilityChange = () => {
@@ -107,5 +112,5 @@ export function useUndoableAction() {
     }
   }, [failure])
 
-  return { message, error: failure?.message ?? null, start, undo, flush }
+  return { message, error: failure?.message ?? null, start, undo, flush, showError }
 }
