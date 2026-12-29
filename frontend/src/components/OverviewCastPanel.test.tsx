@@ -92,4 +92,20 @@ describe('OverviewCastPanel', () => {
     expect(screen.getByText('Uncredited Extra')).toBeInTheDocument()
     expect(document.querySelector('.cast-character')).toBeNull()
   })
+
+  it('shows the extra details in the Overview tab only (#457)', () => {
+    render(<OverviewCastPanel overview="Synopsis." cast={CAST} details={<span>Drama</span>} />)
+    expect(screen.getByText('Drama')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Cast' }))
+
+    expect(screen.queryByText('Drama')).not.toBeInTheDocument()
+  })
+
+  it('keeps the Overview tab for the extra details when there is no overview (#457)', () => {
+    render(<OverviewCastPanel overview={null} cast={CAST} details={<span>Drama</span>} />)
+
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Drama')).toBeInTheDocument()
+  })
 })

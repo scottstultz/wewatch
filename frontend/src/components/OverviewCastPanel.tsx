@@ -6,6 +6,9 @@ import type { CastMember } from '../types/api'
 interface OverviewCastPanelProps {
   overview: string | null | undefined
   cast: CastMember[] | null | undefined
+  // Shown under the overview text, such as the show page's genres and trailer (#457).
+  // Keeps the Overview tab available when there is no overview text.
+  details?: ReactNode
   // "More Like This" (#358) rides as an optional third tab. The parent renders
   // the body (a grid of recommendation tiles) and passes it in, so the panel
   // stays presentational and knows nothing about the API/watchlist wiring.
@@ -37,8 +40,8 @@ export function PersonSilhouette() {
 // pill-tab toggle (#295, #358). Only the sections that have content get a tab;
 // a lone available section keeps its plain heading — a one-option toggle isn't
 // a choice.
-function OverviewCastPanel({ overview, cast, moreLikeThis, onShowMoreLikeThis }: OverviewCastPanelProps) {
-  const hasOverview = Boolean(overview)
+function OverviewCastPanel({ overview, cast, details, moreLikeThis, onShowMoreLikeThis }: OverviewCastPanelProps) {
+  const hasOverview = Boolean(overview) || details != null
   const hasCast = Boolean(cast && cast.length > 0)
   const hasMoreLikeThis = moreLikeThis != null
 
@@ -80,7 +83,12 @@ function OverviewCastPanel({ overview, cast, moreLikeThis, onShowMoreLikeThis }:
         <h3>{TAB_LABELS[activeTab]}</h3>
       )}
 
-      {activeTab === 'overview' && <p>{overview}</p>}
+      {activeTab === 'overview' && (
+        <>
+          {overview && <p>{overview}</p>}
+          {details}
+        </>
+      )}
 
       {activeTab === 'cast' && (
         <ul className="cast-grid">

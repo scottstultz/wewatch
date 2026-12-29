@@ -1910,6 +1910,31 @@ would mark the following episode.
 the Undo. Undo is a toggle, so after a manual untick it would mark the episode again. The list and
 the button also lock each other while saving.
 
+## Episodes first on the show page (#457)
+
+`ShowDetailPage` puts the season and its episodes right after the header, then the overview, cast and
+"Where to watch". Genres and the trailer sit in the Overview tab, through `OverviewCastPanel`'s
+`details`. A show in Want to Watch with nothing watched has its details first instead, since the
+viewer may still be deciding. That order is chosen once, when the entry loads (`detailsFirst`), so
+the page doesn't rearrange itself while in use. Shows on no list open `TitleDetailPage`, which has no
+episode list.
+
+Each episode row is one `<button role="checkbox">`, and `.episode-checkbox` inside it only shows the
+state. Seasons of more than 8 episodes show 6 around the next one, with "Show all"
+(`utils/episodeWindow.ts`). Traps:
+
+⚠️ **Work out the first visible episode only when the season loads.** If it followed each tick, the
+rows would move under the user's finger. The list may only grow at the end.
+
+⚠️ **While saving, a row is `aria-disabled`, not `disabled`**, or it loses keyboard focus. Its click
+handler must therefore check for saving itself, since the toggle would undo a double tap.
+
+⚠️ **Keep status and rating out of `entry`.** The season and episode effects depend on it, so writing
+to it reloads the list and resets the season, right below the control that was tapped.
+
+⚠️ **"Show all" scrolls by as much as the visible rows moved**, since earlier episodes appear above
+them. jsdom can't show this, so check it in a real browser.
+
 ## Title cards open from links (#451)
 
 Every title on Discover, Library, Home, person pages and "More Like This" opens from a `<Link>` on

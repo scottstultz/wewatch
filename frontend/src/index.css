@@ -2287,6 +2287,60 @@ div.people-row-photo {
   margin: 8px 0 4px;
 }
 
+/* Only the show page has the badge in this line (#457) */
+.title-detail-meta:has(> .title-type-badge) {
+  row-gap: 2px;
+}
+
+.title-detail-meta > .title-type-badge {
+  align-self: center;
+}
+
+/* The show page's header is kept short, so episodes start on the first screen (#457).
+   One column, since the desktop .hero-panel leaves its second one empty here. */
+.show-detail-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.show-detail-panel .show-detail-header {
+  gap: 12px;
+}
+
+@media (max-width: 719px) {
+  .show-detail-panel {
+    padding: 16px;
+  }
+}
+
+/* Rating and status side by side on the show page (#457). The gap keeps their tap areas
+   apart. The open status options take a row of their own. */
+.show-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  margin-top: 8px;
+}
+
+.show-detail-actions .thumbs-rating,
+.show-detail-actions .discover-action-row,
+.show-detail-actions .title-status-badge,
+.show-detail-actions .discover-status-picker {
+  margin: 0;
+}
+
+.show-detail-actions .discover-status-picker {
+  flex-basis: 100%;
+}
+
+/* Genres and trailer under the overview (#457) */
+.show-detail-extras {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .show-detail-title {
   margin: 0;
   font-size: 1.25rem;
@@ -2296,12 +2350,13 @@ div.people-row-photo {
 
 .show-detail-progress-section {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
   margin-top: 8px;
 }
 
 .show-detail-progress {
+  flex: 1 1 60px;
   height: 6px;
   background: rgba(148, 163, 184, 0.2);
   border-radius: 3px;
@@ -2317,6 +2372,7 @@ div.people-row-photo {
 }
 
 .show-detail-progress-text {
+  white-space: nowrap;
   font-size: 0.75rem;
   color: #94a3b8;
 }
@@ -2480,12 +2536,19 @@ div.people-row-photo {
   gap: 2px;
 }
 
+/* A button, so the whole row takes the tap (#457) */
 .episode-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
+  min-height: 44px;
   padding: 10px 12px;
+  border: none;
   border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
   transition: background 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2493,9 +2556,31 @@ div.people-row-photo {
 /* hover only on real pointers — avoids the state sticking on touch after
    dismissing the season picker over an episode row */
 @media (hover: hover) {
-  .episode-row:hover {
+  .episode-row:enabled:not([aria-disabled='true']):hover {
     background: rgba(148, 163, 184, 0.06);
   }
+}
+
+.episode-row:disabled {
+  cursor: default;
+}
+
+.episode-row:disabled .episode-checkbox,
+.episode-row[aria-disabled='true'] .episode-checkbox {
+  opacity: 0.4;
+}
+
+.show-all-episodes-btn {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 10px 18px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 22px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 0.875rem;
+  cursor: pointer;
 }
 
 /* Not aired yet. Dimmed by color, since opacity would drop the date below 4.5:1 (#452) */
@@ -2504,6 +2589,7 @@ div.people-row-photo {
   color: #94a3b8;
 }
 
+/* Only shows the state; the row is the control */
 .episode-checkbox {
   width: 28px;
   height: 28px;
@@ -2514,16 +2600,14 @@ div.people-row-photo {
   color: transparent;
   font-size: 0.875rem;
   font-weight: 700;
-  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all 0.15s ease;
-  padding: 0;
 }
 
 @media (hover: hover) {
-  .episode-checkbox:hover:not(:disabled) {
+  .episode-row:enabled:not([aria-disabled='true']):hover .episode-checkbox {
     border-color: #7dd3fc;
   }
 }
@@ -2532,11 +2616,6 @@ div.people-row-photo {
   background: #7dd3fc;
   border-color: #7dd3fc;
   color: #0f1720;
-}
-
-.episode-checkbox:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .episode-info {
@@ -3556,7 +3635,6 @@ div.people-row-photo {
 
 /* The controls keep their visible size; an invisible box centered on each one takes the
    taps around it. Neighbors need enough of a gap that two boxes don't overlap. */
-.episode-checkbox,
 .thumb-btn,
 .watchlist-manage-btn,
 .watchlist-dropdown-trigger,
@@ -3575,7 +3653,6 @@ div.people-row-photo {
 
 /* The last three are pinned to a corner with position: absolute, so they stay out of the
    rule above. */
-.episode-checkbox::after,
 .thumb-btn::after,
 .watchlist-manage-btn::after,
 .watchlist-dropdown-trigger::after,

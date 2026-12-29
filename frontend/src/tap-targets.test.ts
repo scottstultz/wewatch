@@ -9,7 +9,6 @@ import { resolve } from 'node:path'
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
 
 const IN_FLOW = [
-  'episode-checkbox',
   'thumb-btn',
   'watchlist-manage-btn',
   'watchlist-dropdown-trigger',

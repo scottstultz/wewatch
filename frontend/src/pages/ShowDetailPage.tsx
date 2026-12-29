@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
@@ -16,6 +17,7 @@ import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { useUpNext } from '../hooks/useUpNext'
 import { isFutureDate } from '../utils/episodeLabels'
+import { episodeWindow, windowStart } from '../utils/episodeWindow'
 import { formatYear } from '../utils/formatYear'
 import type {
   EpisodeDetail,
@@ -65,6 +67,11 @@ function ShowDetailPage() {
   // depend on `entry`, so writing a new status into it would refetch everything
   // and reset the selected season.
   const [status, setStatus] = useState<WatchStatus | null>(null)
+  // Kept apart from `entry` for the same reason
+  const [myRating, setMyRating] = useState<TitleRating | null>(null)
+  // Someone who hasn't started the show may still be deciding, so its details come
+  // first (#457). Set once per visit, or ticking an episode would move the page.
+  const [detailsFirst, setDetailsFirst] = useState(false)
   const [pickingStatus, setPickingStatus] = useState(false)
   const [isSavingStatus, setIsSavingStatus] = useState(false)
   const [statusError, setStatusError] = useState<string | null>(null)
@@ -72,6 +79,10 @@ function ShowDetailPage() {
   const [seasons, setSeasons] = useState<SeasonSummary[]>([])
   const [activeSeason, setActiveSeason] = useState<number | null>(null)
   const [episodes, setEpisodes] = useState<EpisodeDetail[]>([])
+  // A long season shows only the episodes around the next one (#457)
+  const [firstShown, setFirstShown] = useState(0)
+  const [showAllEpisodes, setShowAllEpisodes] = useState(false)
+  const episodeListRef = useRef<HTMLElement>(null)
   const [savedProgress, setProgress] = useState<Map<string, EpisodeProgress>>(new Map())
   const [savedAllProgress, setAllProgress] = useState<EpisodeProgress[]>([])
   // The season shown as unwatched before that is saved (#448). Applied on top of
@@ -182,6 +193,8 @@ function ShowDetailPage() {
         }
         setEntry(found)
         setStatus(found.status)
+        setMyRating(found.myRating)
+        setDetailsFirst(found.status === 'WANT_TO_WATCH' && !found.episodeProgress?.watchedCount)
         // A show that isn't started needs its seasons first; see the effect that loads them
         if (found.episodeProgress) loadUpNext([found])
         setIsLoadingEntry(false)
@@ -275,7 +288,7 @@ function ShowDetailPage() {
         if (cancelled) return
         setSeasons(seasonList)
         setAllProgress(allProg)
-        // Rating the show runs this again, maybe after its first episode was marked
+        // The entry can be older than the progress, so check both
         if (!entry.episodeProgress && !allProg.some(p => p.watched)) loadUpNext([entry], seasonList)
         const lastWatched = entry.episodeProgress?.lastWatchedSeason ?? null
         const lastWatchedSeason = lastWatched != null ? seasonList.find(s => s.seasonNumber === lastWatched) ?? null : null
@@ -325,6 +338,9 @@ function ShowDetailPage() {
           map.set(progressKey(p.seasonNumber, p.episodeNumber), p)
         }
         setProgress(map)
+        setFirstShown(windowStart(
+          detail.episodes.map(ep => map.get(progressKey(activeSeason, ep.episodeNumber))?.watched ?? false),
+        ))
       })
       .catch(() => {
         if (!cancelled) setError('Failed to load episodes.')
@@ -363,6 +379,22 @@ function ShowDetailPage() {
   const canMarkSeasonWatched = airedEpisodes.some(
     ep => activeSeason != null && !progress.get(progressKey(activeSeason, ep.episodeNumber))?.watched,
   )
+
+  const [shownFrom, shownTo] = showAllEpisodes ? [0, episodes.length] : episodeWindow(
+    episodes.map(ep => activeSeason != null && (progress.get(progressKey(activeSeason, ep.episodeNumber))?.watched ?? false)),
+    firstShown,
+  )
+
+  // Earlier episodes appear above the ones on screen, so scroll by as much as those moved
+  function handleShowAll() {
+    const list = episodeListRef.current
+    const row = list?.querySelector('.episode-row')
+    const top = row?.getBoundingClientRect().top ?? 0
+    flushSync(() => setShowAllEpisodes(true))
+    const moved = (row?.getBoundingClientRect().top ?? 0) - top
+    if (moved !== 0) window.scrollBy(0, moved)
+    list?.focus({ preventScroll: true })
+  }
 
   // The list and "Up next" write the same episodes, so only one may save at a time
   const isSavingUpNext = upNextPhases[entryId] === 'saving'
@@ -475,13 +507,13 @@ function ShowDetailPage() {
 
   async function handleRate(rating: TitleRating | null) {
     if (!entry) return
-    const previous = entry.myRating
-    setEntry({ ...entry, myRating: rating })
+    const previous = myRating
+    setMyRating(rating)
     try {
       if (rating) await api.rateTitle(entry.titleId, rating)
       else await api.clearTitleRating(entry.titleId)
     } catch {
-      setEntry(e => (e ? { ...e, myRating: previous } : e))
+      setMyRating(previous)
     }
   }
 
@@ -586,10 +618,48 @@ function ShowDetailPage() {
 
   const activeSeasonData = seasons.find(s => s.seasonNumber === activeSeason)
 
+  const details = (
+    <>
+      {/* Overview / Cast / More Like This */}
+      {detail && (
+        <OverviewCastPanel
+          overview={detail.overview}
+          cast={detail.cast}
+          details={detail.genres.length === 0 && !detail.trailerUrl ? undefined : (
+            <div className="show-detail-extras">
+              {detail.genres.length > 0 && (
+                <div className="title-detail-genres">
+                  {detail.genres.map(g => (
+                    <span key={g} className="title-detail-genre-chip">{g}</span>
+                  ))}
+                </div>
+              )}
+              {detail.trailerUrl && (
+                <a
+                  className="title-detail-trailer"
+                  href={detail.trailerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  ▶ Watch trailer
+                </a>
+              )}
+            </div>
+          )}
+          moreLikeThis={renderMoreLikeThis()}
+          onShowMoreLikeThis={showMoreLikeThis}
+        />
+      )}
+
+      {/* Where to watch (#390) — same data the page already fetched, no new call */}
+      <WhereToWatch providers={detail?.watchProviders ?? null} />
+    </>
+  )
+
   return (
     <div className="page">
       {/* Header */}
-      <section className="hero-panel compact-panel">
+      <section className="hero-panel compact-panel show-detail-panel">
         <div className="show-detail-header">
           <button
             className="show-detail-back-btn"
@@ -608,65 +678,47 @@ function ShowDetailPage() {
               />
             )}
             <div className="show-detail-info">
-              <span className="title-type-badge">TV Show</span>
               <h2 className="show-detail-title">{entry.name}</h2>
 
-              {detail && (
-                <div className="title-detail-meta">
+              <div className="title-detail-meta">
+                <span className="title-type-badge">TV Show</span>
+                {detail && (<>
                   {formatYear(detail.releaseDate) && <span>{formatYear(detail.releaseDate)}</span>}
                   {detail.status && <span>{detail.status}</span>}
                   {detail.voteAverage != null && detail.voteAverage > 0 && (
                     <span>★ {detail.voteAverage.toFixed(1)}</span>
                   )}
-                </div>
-              )}
+                </>)}
+              </div>
 
-              {detail && detail.genres.length > 0 && (
-                <div className="title-detail-genres">
-                  {detail.genres.map(g => (
-                    <span key={g} className="title-detail-genre-chip">{g}</span>
-                  ))}
-                </div>
-              )}
-
-              {detail?.trailerUrl && (
-                <a
-                  className="title-detail-trailer"
-                  href={detail.trailerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  ▶ Watch trailer
-                </a>
-              )}
-
-              <ThumbsRating rating={entry.myRating} onRate={handleRate} />
-
-              {status && (
-                canEdit && pickingStatus ? (
-                  <StatusPicker
-                    current={status}
-                    onSelect={handleChangeStatus}
-                    onDismiss={() => setPickingStatus(false)}
-                  />
-                ) : (
-                  <div className="discover-action-row">
-                    {canEdit ? (
-                      <button
-                        className="discover-added-chip"
-                        disabled={isSavingStatus}
-                        onClick={() => setPickingStatus(true)}
-                        aria-label={`Status: ${STATUS_LABELS[status]}. Tap to change.`}
-                      >
-                        <span className="discover-round-btn discover-round-btn-added" aria-hidden="true">✓</span>
-                        <span className="discover-added-label">{STATUS_LABELS[status]}</span>
-                      </button>
-                    ) : (
-                      <StatusBadge status={status} />
-                    )}
-                  </div>
-                )
-              )}
+              <div className="show-detail-actions">
+                <ThumbsRating rating={myRating} onRate={handleRate} />
+                {status && (
+                  canEdit && pickingStatus ? (
+                    <StatusPicker
+                      current={status}
+                      onSelect={handleChangeStatus}
+                      onDismiss={() => setPickingStatus(false)}
+                    />
+                  ) : (
+                    <div className="discover-action-row">
+                      {canEdit ? (
+                        <button
+                          className="discover-added-chip"
+                          disabled={isSavingStatus}
+                          onClick={() => setPickingStatus(true)}
+                          aria-label={`Status: ${STATUS_LABELS[status]}. Tap to change.`}
+                        >
+                          <span className="discover-round-btn discover-round-btn-added" aria-hidden="true">✓</span>
+                          <span className="discover-added-label">{STATUS_LABELS[status]}</span>
+                        </button>
+                      ) : (
+                        <StatusBadge status={status} />
+                      )}
+                    </div>
+                  )
+                )}
+              </div>
               {!canEdit && <ViewOnlyNote />}
               {statusError && (
                 <p className="discover-added-label discover-error-label" role="alert">{statusError}</p>
@@ -699,18 +751,7 @@ function ShowDetailPage() {
         </div>
       </section>
 
-      {/* Overview / Cast / More Like This */}
-      {detail && (
-        <OverviewCastPanel
-          overview={detail.overview}
-          cast={detail.cast}
-          moreLikeThis={renderMoreLikeThis()}
-          onShowMoreLikeThis={showMoreLikeThis}
-        />
-      )}
-
-      {/* Where to watch (#390) — same data the page already fetched, no new call */}
-      <WhereToWatch providers={detail?.watchProviders ?? null} />
+      {detailsFirst && details}
 
       {/* Season tabs */}
       {isLoadingSeasons ? (
@@ -727,6 +768,7 @@ function ShowDetailPage() {
                 onChange={e => {
                   void flush()
                   setActiveSeason(Number(e.target.value))
+                  setShowAllEpisodes(false)
                 }}
                 aria-label="Select season"
               >
@@ -774,46 +816,58 @@ function ShowDetailPage() {
           {isLoadingEpisodes ? (
             <p className="search-status">Loading episodes...</p>
           ) : (
-            <section className="episode-list">
-              {episodes.map(ep => {
+            <section
+              className="episode-list"
+              ref={episodeListRef}
+              role="group"
+              aria-label={`${activeSeasonData?.name ?? 'Season'} episodes`}
+              tabIndex={-1}
+            >
+              {episodes.slice(shownFrom, shownTo).map(ep => {
                 const key = progressKey(activeSeason!, ep.episodeNumber)
                 const prog = progress.get(key)
                 const watched = prog?.watched ?? false
-                const toggling = togglingEpisodes.has(key)
-                const future = isFutureDate(ep.airDate)
+                const unaired = isFutureDate(ep.airDate)
+                const saving = togglingEpisodes.has(key) || isSavingUpNext
 
+                // The whole row is the control (#457). While saving it is only
+                // aria-disabled, since a disabled button loses keyboard focus.
                 return (
-                  <div
+                  <button
                     key={ep.episodeNumber}
-                    className={`episode-row${future ? ' episode-row-dimmed' : ''}${watched ? ' episode-row-watched' : ''}`}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={watched}
+                    aria-disabled={saving || undefined}
+                    disabled={!canEdit || (unaired && !watched)}
+                    className={`episode-row${unaired ? ' episode-row-dimmed' : ''}${watched ? ' episode-row-watched' : ''}`}
+                    onClick={() => { if (!saving) void handleToggle(activeSeason!, ep.episodeNumber) }}
+                    title={unaired && !watched ? 'Not aired yet' : undefined}
                   >
-                    <button
-                      className={`episode-checkbox${watched ? ' episode-checkbox-checked' : ''}`}
-                      disabled={!canEdit || toggling || isSavingUpNext || (future && !watched)}
-                      onClick={() => handleToggle(activeSeason!, ep.episodeNumber)}
-                      aria-label={
-                        future && !watched
-                          ? `Episode ${ep.episodeNumber} has not aired yet`
-                          : `${watched ? 'Unmark' : 'Mark'} episode ${ep.episodeNumber} as watched`
-                      }
-                      title={future && !watched ? 'Not aired yet' : undefined}
-                    >
+                    <span className={`episode-checkbox${watched ? ' episode-checkbox-checked' : ''}`} aria-hidden="true">
                       {watched ? '✓' : ''}
-                    </button>
-                    <div className="episode-info">
+                    </span>
+                    <span className="episode-info">
                       <span className="episode-name">
                         {ep.episodeNumber}. {ep.name}
                       </span>
+                      {/* The space separates the two in the row's name; it isn't visible */}
+                      {' '}
                       <span className="episode-meta">
                         {formatAirDate(ep.airDate)}
                         {ep.runtimeMinutes != null && ` · ${ep.runtimeMinutes}m`}
                       </span>
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 )
               })}
               {episodes.length === 0 && (
                 <p className="search-status">No episodes found for this season.</p>
+              )}
+              {shownTo - shownFrom < episodes.length && (
+                <button className="show-all-episodes-btn" onClick={handleShowAll}>
+                  Show all {episodes.length} episodes
+                </button>
               )}
             </section>
           )}
@@ -823,6 +877,8 @@ function ShowDetailPage() {
       )}
 
       {error && <p className="search-status search-status-error">{error}</p>}
+
+      {!detailsFirst && details}
 
       <UndoSnackbar message={undoMessage} onUndo={undo} error={undoError} />
     </div>
