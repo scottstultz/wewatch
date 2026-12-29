@@ -2,6 +2,7 @@ package com.wewatch.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -218,6 +219,42 @@ class TonightServiceTest {
 			.thenReturn(List.of(next));
 
 		assertThat(service.fitsWithin(WATCHLIST_ID, 600)).isEmpty();
+	}
+
+	// ─── no window (#456) ────────────────────────────────────────────────────
+
+	@Test
+	void withoutAWindowOffersEverythingPickableWithUnknownRuntimesLast() {
+		givenEntries(
+			entry(1L, TitleType.MOVIE, "603", WatchStatus.WANT_TO_WATCH),
+			entry(2L, TitleType.TV, "1396", WatchStatus.WATCHING),
+			entry(3L, TitleType.MOVIE, "604", WatchStatus.WANT_TO_WATCH),
+			entry(4L, TitleType.MOVIE, "605", WatchStatus.WATCHED),
+			entry(5L, TitleType.TV, "1399", WatchStatus.WATCHING)
+		);
+		givenMovieRuntimes(Map.of("604", 700));
+		NextEpisode next = nextEpisode(2L, 1, 1, null);
+		when(episodeProgressRepository.findNextUnwatchedEpisodeByEntryIds(List.of(2L, 5L)))
+			.thenReturn(List.of(next));
+
+		assertThat(service.fitsWithin(WATCHLIST_ID, null))
+			.extracting(TonightPickResponse::entryId, TonightPickResponse::runtimeMinutes)
+			.containsExactly(tuple(3L, 700), tuple(1L, null), tuple(2L, null));
+	}
+
+	@Test
+	void namesAndDatesTheNextEpisode() {
+		givenEntries(entry(2L, TitleType.TV, "1396", WatchStatus.WATCHING));
+		NextEpisode next = nextEpisode(2L, 3, 7, 47);
+		when(next.getName()).thenReturn("One Minute");
+		when(next.getAirDate()).thenReturn(java.sql.Date.valueOf("2010-05-02"));
+		when(episodeProgressRepository.findNextUnwatchedEpisodeByEntryIds(List.of(2L)))
+			.thenReturn(List.of(next));
+
+		assertThat(service.fitsWithin(WATCHLIST_ID, 60)).singleElement().satisfies(pick -> {
+			assertThat(pick.nextEpisodeName()).isEqualTo("One Minute");
+			assertThat(pick.nextAirDate()).isEqualTo("2010-05-02");
+		});
 	}
 
 	// ─── scope and ordering ──────────────────────────────────────────────────

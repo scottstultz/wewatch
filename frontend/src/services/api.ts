@@ -14,6 +14,7 @@ import type {
   TitleSearchResponse,
   TitleSearchResults,
   TitleType,
+  TonightCandidate,
   TonightPick,
   WatchProvider,
   WatchRegion,
@@ -451,6 +452,13 @@ export function createApiClient(token: string, onUnauthorized: () => void) {
       )
       if (!response.ok) throw new Error(`Failed to fetch tonight picks: ${response.status}`)
       return response.json() as Promise<TonightPick[]>
+    },
+
+    /** Every unfinished title with its next episode, for "Pick for tonight" (#456). */
+    async getTonightCandidates(watchlistId: number): Promise<TonightCandidate[]> {
+      const response = await authedFetch(`${BASE_URL}/watchlists/${watchlistId}/tonight`)
+      if (!response.ok) throw new Error(`Failed to fetch tonight candidates: ${response.status}`)
+      return response.json() as Promise<TonightCandidate[]>
     },
 
     // ── Stats (#323) ────────────────────────────────────────

@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { STATUS_LABELS } from '../components/StatusPicker'
+import TonightDialog from '../components/TonightDialog'
 import UndoSnackbar from '../components/UndoSnackbar'
 import UpNext from '../components/UpNext'
 import { useApi } from '../contexts/AuthContext'
@@ -10,7 +12,9 @@ import { useUndoableAction } from '../hooks/useUndoableAction'
 import { useUpNext } from '../hooks/useUpNext'
 import { formatEpisodeCode, formatUpcomingDate } from '../utils/episodeLabels'
 import { entryLink } from '../utils/titleLinks'
-import type { ReturningEpisode, WatchlistEntryResponse } from '../types/api'
+import type { ReturningEpisode, WatchlistEntryResponse, WatchStatus } from '../types/api'
+
+const COUNTED: WatchStatus[] = ['WANT_TO_WATCH', 'WATCHING', 'WATCHED']
 
 interface TileRowProps {
   entry: WatchlistEntryResponse
@@ -64,6 +68,7 @@ function HomePage() {
   const [entries, setEntries] = useState<WatchlistEntryResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [showTonight, setShowTonight] = useState(false)
   const canEdit = useCanEdit(selectedWatchlistId)
   const undoable = useUndoableAction()
   const { upNext, phases, load: loadUpNext, mark } = useUpNext(api, selectedWatchlistId, undoable)
@@ -92,10 +97,7 @@ function HomePage() {
     if (returning.length > 0) markAllSeen()
   }, [returning, markAllSeen])
 
-  const wantToWatchCount = entries.filter(e => e.status === 'WANT_TO_WATCH').length
-  const watchingCount = entries.filter(e => e.status === 'WATCHING').length
-  const watchedCount = entries.filter(e => e.status === 'WATCHED').length
-
+  const hasEntries = !isLoading && !error && entries.length > 0
   const continueWatching = continueWatchingFrom(entries)
 
   const recentlyAdded = [...entries]
@@ -108,59 +110,26 @@ function HomePage() {
     .map(episode => ({ episode, entry: entries.find(e => e.id === episode.entryId) }))
     .filter((row): row is { episode: ReturningEpisode; entry: WatchlistEntryResponse } => row.entry != null)
 
-  const statValue = (n: number) => isLoading ? '–' : String(n)
+  const countOf = (status: WatchStatus) =>
+    isLoading || error ? '–' : entries.filter(e => e.status === status).length
 
   return (
     <div className="page">
-      <section className="hero-panel">
-        <div className="hero-copy">
-          <p className="section-kicker">Tonight</p>
-          <h2>Keep the next watch decision quick.</h2>
-          {error && <p className="home-error">{error}</p>}
-        </div>
-        <div className="stats-grid">
-          <article className="stat-card">
-            <span className="stat-label">Want to watch</span>
-            <strong className="stat-value">{statValue(wantToWatchCount)}</strong>
-          </article>
-          <article className="stat-card">
-            <span className="stat-label">Watching</span>
-            <strong className="stat-value">{statValue(watchingCount)}</strong>
-          </article>
-          <article className="stat-card">
-            <span className="stat-label">Watched</span>
-            <strong className="stat-value">{statValue(watchedCount)}</strong>
-          </article>
-        </div>
-      </section>
+      {error && <p className="home-error">{error}</p>}
 
-      <section className="content-grid">
-        {/* No empty state: an empty "Returning this week" is noise on the landing page,
-            unlike the two panels below, whose emptiness is itself worth saying. */}
-        {returningRows.length > 0 && (
-          <article className="panel">
-            <h3>Returning this week</h3>
-            <ul className="title-row-list">
-              {returningRows.map(({ episode, entry }) => (
-                <TileRow
-                  key={episode.entryId}
-                  entry={entry}
-                  watchlistId={selectedWatchlistId}
-                  subtitle={`${formatEpisodeCode(episode.seasonNumber, episode.episodeNumber)} · ${formatUpcomingDate(episode.airDate)}`}
-                />
-              ))}
-            </ul>
-          </article>
-        )}
-
+      {!error && (
         <article className="panel">
-          <h3>Continue watching</h3>
+          <h2>Continue watching</h2>
           {isLoading ? (
             <p className="panel-empty">Loading…</p>
+          ) : entries.length === 0 ? (
+            <p className="panel-empty">
+              Your list is empty. <Link className="tonight-link" to="/discover">Find something in Discover</Link>
+            </p>
           ) : continueWatching.length === 0 ? (
             <p className="panel-empty">Nothing in progress yet.</p>
           ) : (
-            <ul className="title-row-list">
+            <ul className="title-row-list continue-list">
               {continueWatching.map(entry => (
                 <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId}>
                   <UpNext
@@ -175,22 +144,66 @@ function HomePage() {
             </ul>
           )}
         </article>
+      )}
 
-        <article className="panel">
-          <h3>Recently added</h3>
-          {isLoading ? (
-            <p className="panel-empty">Loading…</p>
-          ) : recentlyAdded.length === 0 ? (
-            <p className="panel-empty">Your watchlist is empty.</p>
-          ) : (
-            <ul className="title-row-list">
-              {recentlyAdded.map(entry => (
-                <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId} showStatusBadge />
-              ))}
-            </ul>
+      {hasEntries && (
+        <button
+          className="flip-go-btn tonight-open-btn"
+          // Safari doesn't focus a clicked button, and the dialog returns focus here (#453)
+          onClick={e => { e.currentTarget.focus(); setShowTonight(true) }}
+        >
+          Pick for tonight
+        </button>
+      )}
+
+      <nav className="count-row" aria-label="Your library">
+        {COUNTED.map(status => (
+          <Link key={status} className="count-link" to={`/library?status=${status}`}>
+            <strong className="count-value">{countOf(status)}</strong>{' '}
+            <span className="count-label">{STATUS_LABELS[status]}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {(returningRows.length > 0 || hasEntries) && (
+        <section className="content-grid home-grid">
+          {/* No empty state: an empty "Returning this week" is noise on the landing page. */}
+          {returningRows.length > 0 && (
+            <article className="panel">
+              <h2>Returning this week</h2>
+              <ul className="title-row-list">
+                {returningRows.map(({ episode, entry }) => (
+                  <TileRow
+                    key={episode.entryId}
+                    entry={entry}
+                    watchlistId={selectedWatchlistId}
+                    subtitle={`${formatEpisodeCode(episode.seasonNumber, episode.episodeNumber)} · ${formatUpcomingDate(episode.airDate)}`}
+                  />
+                ))}
+              </ul>
+            </article>
           )}
-        </article>
-      </section>
+
+          {hasEntries && (
+            <article className="panel">
+              <h2>Recently added</h2>
+              <ul className="title-row-list">
+                {recentlyAdded.map(entry => (
+                  <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId} showStatusBadge />
+                ))}
+              </ul>
+            </article>
+          )}
+        </section>
+      )}
+
+      {showTonight && selectedWatchlistId && (
+        <TonightDialog
+          entries={entries}
+          watchlistId={selectedWatchlistId}
+          onClose={() => setShowTonight(false)}
+        />
+      )}
 
       <UndoSnackbar message={undoable.message} onUndo={undoable.undo} error={undoable.error} />
     </div>

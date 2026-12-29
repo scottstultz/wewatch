@@ -129,6 +129,7 @@ a {
 .mobile-title,
 .brand-title,
 .hero-copy h2,
+.panel h2,
 .panel h3 {
   color: #f8fafc;
 }
@@ -192,6 +193,10 @@ a {
   gap: 12px;
 }
 
+.stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .stack-list {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -212,6 +217,7 @@ a {
   font-weight: 700;
 }
 
+.panel h2,
 .panel h3 {
   margin: 0 0 6px;
   font-size: 1.0625rem;
@@ -301,7 +307,6 @@ a {
     padding: 24px 24px 32px;
   }
 
-  .stats-grid,
   .content-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1722,6 +1727,85 @@ div.people-row-photo {
   justify-self: start;
 }
 
+/* ── Home: Continue watching, tonight's pick and counts (#456) ── */
+
+.continue-list {
+  gap: 16px;
+}
+
+.continue-list .title-row {
+  align-items: center;
+}
+
+.continue-list .title-row-poster {
+  width: 80px;
+}
+
+.continue-list .title-name {
+  font-size: 1rem;
+}
+
+.tonight-open-btn {
+  min-height: 48px;
+}
+
+.count-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.count-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: center;
+  gap: 0 6px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  text-align: center;
+}
+
+.count-link:hover {
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.count-value {
+  color: #f8fafc;
+  font-size: 1.0625rem;
+}
+
+.count-label {
+  color: #94a3b8;
+  font-size: 0.8125rem;
+}
+
+.tonight-link {
+  color: #7dd3fc;
+  text-decoration: underline;
+}
+
+@media (min-width: 720px) {
+  .continue-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tonight-open-btn {
+    justify-self: start;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* Two panels at most, so the three-column default would leave a gap */
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ── TMDB Attribution ─────────────────────────────────────── */
 
 .tmdb-attribution {
@@ -3053,6 +3137,55 @@ div.people-row-photo {
 .flip-secondary-btn:hover {
   border-color: rgba(148, 163, 184, 0.5);
   color: #f8fafc;
+}
+
+/* ── Pick for tonight (#456) ───────────────────────────────── */
+
+.tonight-tile {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+}
+
+.tonight-tile .flip-tile-poster {
+  border-radius: 8px;
+}
+
+.tonight-tile .title-status-badge {
+  margin-top: 0;
+  padding-inline: 6px;
+  font-size: 0.6875rem;
+  letter-spacing: 0;
+}
+
+.tonight-tile-details,
+.tonight-pick-details {
+  color: #cbd5e1;
+  font-size: 0.75rem;
+}
+
+/* On a short screen the card scrolls, so the controls stay in reach */
+.flip-modal-picker > .tonight-pick {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tonight-pick > * {
+  flex-shrink: 0;
+}
+
+/* The rest of the dialog takes about 440px. The poster gives way, so the title and Open fit. */
+.tonight-pick .flip-reveal-poster {
+  width: auto;
+  height: clamp(90px, calc(85vh - 440px), 270px);
+  margin: 0 auto;
+}
+
+.tonight-surprise-btn {
+  margin-left: auto;
 }
 
 @keyframes flip-tick {

@@ -37,7 +37,9 @@ public class TonightController {
 		description = "Member-only. Returns the watchlist's unfinished entries whose runtime is "
 			+ "`maxMinutes` or less, shortest first: a movie is judged on its own runtime, a show on "
 			+ "the runtime of the next unwatched episode (episode 1 for a show never started). A title "
-			+ "with no known runtime is left out — it cannot be judged to fit. Reads cached data only, "
+			+ "with no known runtime is left out — it cannot be judged to fit. Without `maxMinutes` every "
+			+ "unfinished title is returned, and `runtimeMinutes` is null where unknown. A show's next "
+			+ "episode may not have aired yet; check `nextAirDate`. Reads cached data only, "
 			+ "so it adds no TMDB traffic.")
 	@ApiResponses({
 		@ApiResponse(responseCode = "200", description = "Fitting entries returned; empty list if none fit"),
@@ -49,7 +51,7 @@ public class TonightController {
 	public List<TonightPickResponse> getTonightPicks(
 		@PathVariable Long watchlistId,
 		@AuthenticationPrincipal User caller,
-		@RequestParam int maxMinutes
+		@RequestParam(required = false) Integer maxMinutes
 	) {
 		watchlistService.requireMember(watchlistId, caller.getId());
 		return tonightService.fitsWithin(watchlistId, maxMinutes);

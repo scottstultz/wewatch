@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import HomePage from './HomePage'
+import { pressEscapeInDialog } from '../test/dialog'
 import { nestedInteractive } from '../test/nestedInteractive'
 import { ReturningNotificationsProvider, useReturningNotifications } from '../contexts/ReturningNotificationsContext'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
@@ -21,6 +22,7 @@ const mockApi = {
   toggleEpisode: vi.fn(),
   getSeasons: vi.fn(),
   getSeasonDetail: vi.fn(),
+  getTonightCandidates: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -259,5 +261,63 @@ describe('HomePage up next (#455)', () => {
 
     expect(await screen.findByText(/^S1E4/)).toBeInTheDocument()
     expect(markButtons()).toHaveLength(0)
+  })
+})
+
+describe('HomePage content first (#456)', () => {
+  const movie: WatchlistEntryResponse = {
+    ...severanceEntry, id: 11, externalId: '603', name: 'The Matrix', type: 'MOVIE', status: 'WANT_TO_WATCH',
+  }
+  const headings = () => screen.getAllByRole('heading').map(h => h.textContent)
+
+  it('leads with Continue watching, before what is returning', async () => {
+    mockApi.getReturningEpisodes.mockResolvedValue([severanceReturning])
+    renderHome()
+
+    await screen.findByText('Returning this week')
+    expect(headings()).toEqual(['Continue watching', 'Returning this week', 'Recently added'])
+  })
+
+  it('links each count to its Library tab', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([
+      severanceEntry, movie, { ...movie, id: 12 }, { ...movie, id: 13, status: 'WATCHED' },
+    ])
+    renderHome()
+
+    expect(await screen.findByRole('link', { name: '2 Want to Watch' })).toHaveAttribute('href', '/library?status=WANT_TO_WATCH')
+    expect(screen.getByRole('link', { name: '1 Watching' })).toHaveAttribute('href', '/library?status=WATCHING')
+    expect(screen.getByRole('link', { name: '1 Watched' })).toHaveAttribute('href', '/library?status=WATCHED')
+  })
+
+  it('opens "Pick for tonight" and puts focus back on its button afterwards', async () => {
+    mockApi.getTonightCandidates.mockResolvedValue([])
+    mockApi.getWatchlistEntries.mockResolvedValue([movie])
+    renderHome()
+
+    const button = await screen.findByRole('button', { name: 'Pick for tonight' })
+    fireEvent.click(button)
+    expect(screen.getByRole('dialog', { name: 'Pick for tonight' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Pick a movie' })).toBeInTheDocument()
+
+    await pressEscapeInDialog()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
+  })
+
+  it('points an empty list to Discover, with nothing to pick from', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([])
+    renderHome()
+
+    expect(await screen.findByRole('link', { name: 'Find something in Discover' })).toHaveAttribute('href', '/discover')
+    expect(screen.queryByRole('button', { name: 'Pick for tonight' })).not.toBeInTheDocument()
+  })
+
+  it('does not call the list empty when it failed to load', async () => {
+    mockApi.getWatchlistEntries.mockRejectedValue(new Error('down'))
+    renderHome()
+
+    expect(await screen.findByText('Failed to load watchlist data.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Find something in Discover' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing in progress yet.')).not.toBeInTheDocument()
   })
 })

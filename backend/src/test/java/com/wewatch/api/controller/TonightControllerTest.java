@@ -1,5 +1,6 @@
 package com.wewatch.api.controller;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -75,8 +77,8 @@ class TonightControllerTest {
 	@Test
 	void returnsTheEntriesThatFitTheWindow() throws Exception {
 		when(tonightService.fitsWithin(10L, 60)).thenReturn(List.of(
-			new TonightPickResponse(2L, TitleType.TV, 47, 3, 7),
-			new TonightPickResponse(1L, TitleType.MOVIE, 58, null, null)
+			new TonightPickResponse(2L, TitleType.TV, 47, 3, 7, "One Minute", LocalDate.of(2010, 5, 2)),
+			new TonightPickResponse(1L, TitleType.MOVIE, 58, null, null, null, null)
 		));
 
 		mockMvc.perform(
@@ -90,6 +92,8 @@ class TonightControllerTest {
 			.andExpect(jsonPath("$[0].runtimeMinutes").value(47))
 			.andExpect(jsonPath("$[0].nextSeason").value(3))
 			.andExpect(jsonPath("$[0].nextEpisode").value(7))
+			.andExpect(jsonPath("$[0].nextEpisodeName").value("One Minute"))
+			.andExpect(jsonPath("$[0].nextAirDate").value("2010-05-02"))
 			.andExpect(jsonPath("$[1].entryId").value(1))
 			.andExpect(jsonPath("$[1].type").value("MOVIE"))
 			.andExpect(jsonPath("$[1].nextSeason").doesNotExist());
@@ -123,12 +127,18 @@ class TonightControllerTest {
 	}
 
 	@Test
-	void returnsBadRequestWhenTheWindowIsMissing() throws Exception {
+	void returnsEverythingPickableWhenTheWindowIsMissing() throws Exception {
+		when(tonightService.fitsWithin(10L, null)).thenReturn(List.of(
+			new TonightPickResponse(1L, TitleType.MOVIE, null, null, null, null, null)
+		));
+
 		mockMvc.perform(
 			get("/api/watchlists/10/tonight")
 				.with(asUser(TEST_USER))
 		)
-			.andExpect(status().isBadRequest());
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$[0].entryId").value(1))
+			.andExpect(jsonPath("$[0].runtimeMinutes").value(nullValue()));
 	}
 
 	@Test
