@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import ShowDetailPage from './ShowDetailPage'
 import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
@@ -32,6 +32,7 @@ const mockApi = {
   updateWatchlistEntry: vi.fn(),
   bulkMarkSeason: vi.fn(),
   toggleEpisode: vi.fn(),
+  rateTitle: vi.fn(),
   getWatchlistEntry: vi.fn(),
 }
 
@@ -126,6 +127,9 @@ const providers: WatchProvider[] = [
   { id: 384, name: 'Max', logoUrl: 'https://image.tmdb.org/t/p/original/max.jpg', displayPriority: 0 },
   { id: 15, name: 'Hulu', logoUrl: null, displayPriority: 1 },
 ]
+
+/** An episode's row, which is one checkbox (#457). */
+const episodeRow = (n: number) => screen.getByRole('checkbox', { name: new RegExp(`^${n}\\. `) })
 
 function renderPage() {
   return render(
@@ -369,7 +373,7 @@ describe('ShowDetailPage season controls and undo (#448)', () => {
   const markAll = () => screen.queryByRole('button', { name: 'Mark all watched' })
   const unmarkAll = () => screen.queryByRole('button', { name: 'Mark all unwatched' })
   const undo = () => screen.queryByRole('button', { name: 'Undo' })
-  const isWatched = (n: number) => screen.queryByRole('button', { name: `Unmark episode ${n} as watched` }) != null
+  const isWatched = (n: number) => episodeRow(n).getAttribute('aria-checked') === 'true'
 
   // Season 1 has three episodes by default, season 2 has two watched ones
   async function renderSeason(watched: number[], airDates = [AIRED, AIRED, AIRED]) {
@@ -510,7 +514,7 @@ describe('ShowDetailPage season controls and undo (#448)', () => {
     fireEvent.click(unmarkAll()!)
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Mark episode 1 as watched' }))
+      fireEvent.click(episodeRow(1))
     })
     expect(mockApi.bulkMarkSeason).toHaveBeenCalledTimes(1)
     expect(mockApi.toggleEpisode).not.toHaveBeenCalled()
@@ -526,7 +530,7 @@ describe('ShowDetailPage season controls and undo (#448)', () => {
     fireEvent.click(unmarkAll()!)
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Mark episode 1 as watched' }))
+      fireEvent.click(episodeRow(1))
     })
 
     expect(mockApi.toggleEpisode).not.toHaveBeenCalled()
@@ -620,8 +624,7 @@ describe('ShowDetailPage up next (#455)', () => {
   }
 
   const markNext = (n: number) => screen.queryByRole('button', { name: `Mark watched: Game of Thrones S1E${n}` })
-  const tick = (n: number) => screen.getByRole('button', { name: new RegExp(`ark episode ${n} as watched`) })
-  const isWatched = (n: number) => tick(n).getAttribute('aria-label')!.startsWith('Unmark')
+  const isWatched = (n: number) => episodeRow(n).getAttribute('aria-checked') === 'true'
   const click = (el: HTMLElement) => act(async () => { fireEvent.click(el) })
 
   async function renderShow(...initiallyWatched: number[]) {
@@ -696,7 +699,7 @@ describe('ShowDetailPage up next (#455)', () => {
   it('follows changes made in the episode list', async () => {
     await renderShow(1)
 
-    await click(tick(2))
+    await click(episodeRow(2))
     expect(markNext(3)).toBeInTheDocument()
 
     await click(screen.getByRole('button', { name: 'Mark all watched' }))
@@ -708,7 +711,7 @@ describe('ShowDetailPage up next (#455)', () => {
     await renderShow(1)
     await click(markNext(2)!)
 
-    await click(tick(2))
+    await click(episodeRow(2))
 
     expect(isWatched(2)).toBe(false)
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
@@ -748,15 +751,17 @@ describe('ShowDetailPage up next (#455)', () => {
     let finish!: () => void
     mockApi.bulkMarkSeason.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
     await click(markNext(2)!)
-    expect(tick(2)).toBeDisabled()
+    expect(episodeRow(2)).toHaveAttribute('aria-disabled', 'true')
+    await click(episodeRow(2))
+    expect(mockApi.toggleEpisode).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Mark all watched' })).toBeDisabled()
     watched.add(2)
     await act(async () => finish())
-    expect(tick(2)).toBeEnabled()
+    expect(episodeRow(2)).not.toHaveAttribute('aria-disabled', 'true')
 
     await act(() => vi.advanceTimersByTimeAsync(1000))
     mockApi.toggleEpisode.mockReturnValueOnce(new Promise(() => {}))
-    await click(tick(3))
+    await click(episodeRow(3))
     expect(markNext(3)).toBeDisabled()
   })
 
@@ -766,5 +771,266 @@ describe('ShowDetailPage up next (#455)', () => {
 
     expect(screen.getByText('S1E2 · Episode 2')).toBeInTheDocument()
     expect(markNext(2)).toBeNull()
+  })
+})
+
+describe('ShowDetailPage episodes first (#457)', () => {
+  const AIRED = '2020-01-01'
+  const UNAIRED = '2999-01-01'
+  let role: MemberRole
+  let watched: Set<number>
+  let airDates: string[]
+
+  const row = (seasonNumber: number, episodeNumber: number): EpisodeProgress => ({
+    id: episodeNumber, watchlistEntryId: 10, seasonNumber, episodeNumber, watched: watched.has(episodeNumber), watchedAt: null,
+  })
+  const shown = () => screen.getAllByText(/^\d+\. Episode \d+$/).map(el => parseInt(el.textContent!))
+  const click = (el: HTMLElement) => act(async () => { fireEvent.click(el) })
+  const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => {}) }
+
+  /** Season 1 has the given episodes watched; season 2 has the same number, none watched. */
+  async function renderShow(
+    { count = 3, seen = [], entry: overrides = {} }:
+    { count?: number; seen?: number[]; entry?: Partial<WatchlistEntryResponse> } = {},
+  ) {
+    watched = new Set(seen)
+    if (airDates.length === 0) airDates = Array.from({ length: count }, () => AIRED)
+    mockApi.getWatchlistEntries.mockResolvedValue([{ ...entry, ...overrides }])
+    mockApi.getSeasons.mockResolvedValue([1, 2].map(n => ({
+      seasonNumber: n, name: `Season ${n}`, episodeCount: count, posterUrl: null, airDate: null,
+    })))
+    const view = renderPage()
+    await settle()
+    return view
+  }
+
+  beforeEach(() => {
+    role = 'OWNER'
+    airDates = []
+    mockApi.getWatchlists.mockImplementation(async () => [
+      { ...watchlist, members: [{ ...watchlist.members[0], role }] },
+    ])
+    mockApi.getTitleDetail.mockResolvedValue({ ...detail, watchProviders: providers, trailerUrl: 'https://example.com/t' })
+    mockApi.getSeasonDetail.mockImplementation(async (_title: number, season: number) => ({
+      seasonNumber: season, name: `Season ${season}`, overview: null, posterUrl: null,
+      episodes: airDates.map((airDate, i) => ({
+        episodeNumber: i + 1, name: `Episode ${i + 1}`, overview: null, airDate, stillUrl: null, runtimeMinutes: null,
+      })),
+    }))
+    mockApi.getEpisodeProgress.mockImplementation(async (_wl, _id, season = 1) =>
+      season === 1 ? [...watched].map(n => row(1, n)) : [])
+    mockApi.toggleEpisode.mockImplementation(async (_wl, _id, season: number, n: number) => {
+      if (!watched.delete(n)) watched.add(n)
+      return row(season, n)
+    })
+  })
+
+  describe('order', () => {
+    /** The page's sections, top to bottom. */
+    function order() {
+      const sections: [string, HTMLElement][] = [
+        ['episodes', screen.getByRole('combobox', { name: 'Select season' })],
+        ['overview', screen.getByRole('tab', { name: 'Overview' })],
+        ['where to watch', screen.getByRole('heading', { name: 'Where to watch' })],
+      ]
+      return sections
+        .sort(([, a], [, b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+        .map(([name]) => name)
+    }
+    const EPISODES_FIRST = ['episodes', 'overview', 'where to watch']
+    const DETAILS_FIRST = ['overview', 'where to watch', 'episodes']
+    const started = {
+      watchedCount: 1, lastWatchedSeason: 1, lastWatchedEpisode: 1, nextSeason: 1, nextEpisode: 2,
+      nextEpisodeName: 'Episode 2', nextAirDate: AIRED, nextRuntimeMinutes: null, showStatus: null,
+    }
+
+    it.each([
+      ['Watching', { status: 'WATCHING' as const }],
+      ['Watched', { status: 'WATCHED' as const }],
+      ['Want to Watch but already started', { status: 'WANT_TO_WATCH' as const, episodeProgress: started }],
+    ])('puts episodes before the details for a show that is %s', async (_name, overrides) => {
+      await renderShow({ entry: overrides })
+
+      expect(order()).toEqual(EPISODES_FIRST)
+    })
+
+    it('puts the details first for an unstarted Want to Watch show', async () => {
+      await renderShow({ entry: { status: 'WANT_TO_WATCH' } })
+
+      expect(order()).toEqual(DETAILS_FIRST)
+    })
+
+    it('keeps the order it opened with after an episode is ticked and the status changes', async () => {
+      await renderShow({ entry: { status: 'WANT_TO_WATCH' } })
+
+      await click(episodeRow(1))
+      await click(screen.getByRole('button', { name: /^Status: Want to Watch/ }))
+      await click(screen.getByRole('button', { name: 'Watching' }))
+
+      expect(screen.getByRole('button', { name: /^Status: Watching/ })).toBeInTheDocument()
+      expect(order()).toEqual(DETAILS_FIRST)
+    })
+  })
+
+  it('shows the genres and trailer with the overview, not in the header', async () => {
+    await renderShow()
+
+    const overview = screen.getByRole('tab', { name: 'Overview' }).closest('section')!
+    expect(within(overview).getByText('Drama')).toBeInTheDocument()
+    expect(within(overview).getByRole('link', { name: /Watch trailer/ })).toHaveAttribute('href', 'https://example.com/t')
+    expect(screen.getAllByText('Drama')).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: /Watch trailer/ })).toHaveLength(1)
+  })
+
+  describe('rows', () => {
+    it.each([
+      ['name', '2. Episode 2'],
+      ['date', 'Jan 2, 2020'],
+    ])('toggles an episode when its %s is tapped', async (_what, text) => {
+      airDates = [AIRED, '2020-01-02', AIRED]
+      await renderShow()
+
+      await click(screen.getByText(text))
+      expect(mockApi.toggleEpisode).toHaveBeenCalledExactlyOnceWith(1, 10, 1, 2)
+      expect(episodeRow(2)).toBeChecked()
+
+      await click(screen.getByText(text))
+      expect(episodeRow(2)).not.toBeChecked()
+    })
+
+    it('makes each row one control, named by its episode and with its state', async () => {
+      const { container } = await renderShow({ seen: [1] })
+
+      expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+      expect(screen.getByRole('checkbox', { name: '1. Episode 1 Jan 1, 2020' })).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: '2. Episode 2 Jan 1, 2020' })).not.toBeChecked()
+      const list = container.querySelector('.episode-list')!
+      expect(list.querySelectorAll('button, input, a, [tabindex]')).toHaveLength(3)
+    })
+
+    it('ignores taps on an unaired episode', async () => {
+      airDates = [AIRED, UNAIRED]
+      await renderShow({ count: 2 })
+
+      await click(screen.getByText('2. Episode 2'))
+
+      expect(mockApi.toggleEpisode).not.toHaveBeenCalled()
+      expect(episodeRow(2)).toBeDisabled()
+      expect(episodeRow(2)).toHaveAccessibleDescription('Not aired yet')
+    })
+
+    it('still lets an unaired episode be unmarked', async () => {
+      airDates = [AIRED, UNAIRED]
+      await renderShow({ count: 2, seen: [2] })
+
+      await click(screen.getByText('2. Episode 2'))
+
+      expect(episodeRow(2)).not.toBeChecked()
+    })
+
+    it("ignores taps on a viewer's rows but still shows what is watched", async () => {
+      role = 'VIEWER'
+      await renderShow({ seen: [1] })
+
+      await click(screen.getByText('1. Episode 1'))
+      await click(screen.getByText('2. Episode 2'))
+
+      expect(mockApi.toggleEpisode).not.toHaveBeenCalled()
+      expect(episodeRow(1)).toBeChecked()
+      expect(episodeRow(1)).toBeDisabled()
+    })
+
+    // A disabled control loses keyboard focus, sending the user back to the top of the page.
+    it('keeps focus while saving, and ignores a second press', async () => {
+      await renderShow()
+      let save!: () => void
+      mockApi.toggleEpisode.mockReturnValueOnce(new Promise(resolve => {
+        save = () => { watched.add(2); resolve(row(1, 2)) }
+      }))
+      episodeRow(2).focus()
+
+      await click(episodeRow(2))
+      expect(episodeRow(2)).toHaveAttribute('aria-disabled', 'true')
+      expect(episodeRow(2)).toBeEnabled()
+      await click(episodeRow(2))
+      expect(mockApi.toggleEpisode).toHaveBeenCalledTimes(1)
+
+      await act(async () => save())
+      expect(episodeRow(2)).toHaveFocus()
+      expect(episodeRow(2)).toBeChecked()
+      expect(episodeRow(2)).not.toHaveAttribute('aria-disabled', 'true')
+    })
+  })
+
+  describe('long seasons', () => {
+    const showAll = () => screen.queryByRole('button', { name: /^Show all \d+ episodes$/ })
+    const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
+
+    it('shows a season of 8 in full', async () => {
+      await renderShow({ count: 8, seen: [1, 2, 3, 4] })
+
+      expect(shown()).toEqual(upTo(8))
+      expect(showAll()).toBeNull()
+    })
+
+    it('shows the episodes around the next one, and the rest on request', async () => {
+      await renderShow({ count: 22, seen: upTo(9) })
+      expect(shown()).toEqual([9, 10, 11, 12, 13, 14])
+      // The counts and the bulk buttons still cover the whole season
+      expect(screen.getByText('9 / 22 watched')).toBeInTheDocument()
+
+      await click(screen.getByRole('button', { name: 'Show all 22 episodes' }))
+
+      expect(shown()).toEqual(upTo(22))
+      expect(showAll()).toBeNull()
+      // The button is gone, so focus moves to the list instead of being lost
+      expect(screen.getByRole('group', { name: 'Season 1 episodes' })).toHaveFocus()
+    })
+
+    it('keeps the rows in place while ticking, and the next episode in view', async () => {
+      await renderShow({ count: 22, seen: upTo(9) })
+
+      for (const n of [10, 11, 12, 13]) await click(episodeRow(n))
+      expect(shown()).toEqual([9, 10, 11, 12, 13, 14])
+
+      await click(episodeRow(14))
+      expect(shown()).toEqual([9, 10, 11, 12, 13, 14, 15])
+    })
+
+    it('collapses again after changing season', async () => {
+      await renderShow({ count: 22, seen: upTo(9) })
+      await click(showAll()!)
+      const select = screen.getByRole('combobox', { name: 'Select season' })
+
+      fireEvent.change(select, { target: { value: '2' } })
+      await settle()
+      expect(shown()).toEqual(upTo(6))
+
+      fireEvent.change(select, { target: { value: '1' } })
+      await settle()
+      expect(shown()).toEqual([9, 10, 11, 12, 13, 14])
+    })
+  })
+
+  it('puts "TV Show" in line with the year and score', async () => {
+    await renderShow()
+
+    expect(screen.getByText('TV Show').parentElement).toBe(screen.getByText('★ 8.4').parentElement)
+  })
+
+  // The list is right below the thumbs, so reloading it would be plain to see.
+  it('keeps the season and reloads nothing when the show is rated', async () => {
+    mockApi.rateTitle.mockResolvedValue(undefined)
+    await renderShow()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select season' }), { target: { value: '2' } })
+    await settle()
+    const loads = mockApi.getSeasonDetail.mock.calls.length
+
+    await click(screen.getByRole('button', { name: /^Thumbs up/ }))
+    await settle()
+
+    expect(screen.getByRole('button', { name: 'Remove thumbs up' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Select season' })).toHaveValue('2')
+    expect(mockApi.getSeasonDetail).toHaveBeenCalledTimes(loads)
   })
 })
