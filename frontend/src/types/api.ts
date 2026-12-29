@@ -175,6 +175,18 @@ export interface TonightPick {
   nextEpisode: number | null
 }
 
+// Anything unfinished, fitting or not (#456). Shows have an entry only when an unwatched
+// episode is known, which may not have aired yet. Runtimes are null when unknown.
+export interface TonightCandidate {
+  entryId: number
+  type: TitleType
+  runtimeMinutes: number | null
+  nextSeason: number | null
+  nextEpisode: number | null
+  nextEpisodeName: string | null
+  nextAirDate: string | null
+}
+
 // ── Stats (#323) ────────────────────────────────────────────
 
 // Watch stats for a watchlist, not for the signed-in user: episode progress is stored

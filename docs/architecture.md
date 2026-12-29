@@ -965,7 +965,7 @@ filtering them would drop legitimate documentary work; the cost is that promo se
 `ReturningEpisodeService`) lists the watchlist's TV entries — any status (#416) — whose next
 episode airs within the window, soonest first, one row per show. It reads only
 `tmdb_episode_cache`, so it adds no TMDB traffic per page load. The frontend renders it as a
-"Returning this week" panel on Home, ahead of "Continue watching".
+"Returning this week" panel on Home, below "Continue watching" (#456).
 
 **Status is deliberately not part of the filter (#416).** The original #321 query scoped to
 `WATCHING` only, on the assumption that a returning show sits there between seasons. In practice
@@ -1934,6 +1934,30 @@ to it reloads the list and resets the season, right below the control that was t
 
 ⚠️ **"Show all" scrolls by as much as the visible rows moved**, since earlier episodes appear above
 them. jsdom can't show this, so check it in a real browser.
+
+## Home and "Pick for tonight" (#456)
+
+Home leads with "Continue watching", then a "Pick for tonight" button, one row of counts linking to
+the Library tabs, "Returning this week" and "Recently added". `components/TonightDialog.tsx` is
+separate from Library's `RollTheDiceModal`: it draws shows from Watching (Want to Watch only when
+asked) and movies from both, and a poster opens its title instead of selecting it. The choosing
+rules are in `utils/tonight.ts`.
+
+The dialog calls `GET /tonight` without `maxMinutes`, which returns every unfinished title, and
+applies the time limit itself. It asks on every open, so an episode just marked on Home isn't
+suggested again. Traps:
+
+⚠️ **`/tonight` can return an episode that hasn't aired.** Check `nextAirDate`. An episode without a
+date counts as not aired.
+
+⚠️ **Without `maxMinutes`, `runtimeMinutes` can be null.** With it, titles without a known runtime are
+left out, which the dice relies on, so keep the two calls apart (`TonightCandidate`, `TonightPick`).
+
+⚠️ **A show is missing from the answer when it is caught up, but also when its episodes were never
+cached**, so neither can be suggested.
+
+⚠️ **The picked poster's height depends on the dialog's other rows** (`.tonight-pick`). Adding a row
+can push the title and "Open" out of view on a short phone, which only a real browser shows.
 
 ## Title cards open from links (#451)
 

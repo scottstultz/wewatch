@@ -19,6 +19,7 @@ const mockApi = {
   getSuggestions: vi.fn(),
   getGenres: vi.fn(),
   getMe: vi.fn(),
+  getTonightCandidates: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -130,6 +131,21 @@ describe('returning from a title opened by its link (#451)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/home'))
+  })
+
+  it('goes back to Home from a movie picked for tonight (#456)', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([{ ...entry, status: 'WANT_TO_WATCH' }])
+    mockApi.getTonightCandidates.mockResolvedValue([])
+    renderAt('/home')
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick for tonight' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick a movie' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Open The Matrix' }))
+    await screen.findByRole('heading', { name: 'The Matrix' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/home'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('goes back to the same Discover scroll position (#241)', async () => {

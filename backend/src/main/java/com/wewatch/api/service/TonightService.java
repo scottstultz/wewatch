@@ -35,7 +35,8 @@ import com.wewatch.api.repository.projection.NextEpisode;
  *
  * <p><strong>A title with no known runtime is left out, not let through.</strong> It cannot be
  * judged to fit, and a picker that offers something it hasn't measured is worse than one that
- * offers less.
+ * offers less. The one exception is a call without a window (#456), where nothing is judged: it
+ * returns every candidate, and the caller sees which runtimes are unknown.
  *
  * <p>The status filter and the fit comparison live here rather than in SQL, the same call
  * {@code ReturningEpisodeService} and {@code StatsService} make and for the same reason: this
@@ -78,10 +79,11 @@ public class TonightService {
 	 * <p>Inclusive on purpose: a 90-minute film fits a 90-minute window. Ties break on entry id so
 	 * the order is stable across calls.
 	 *
+	 * @param maxMinutes the window, or null for every candidate, unknown runtimes last
 	 * @throws IllegalArgumentException if {@code maxMinutes} is outside [1, 600]
 	 */
-	public List<TonightPickResponse> fitsWithin(Long watchlistId, int maxMinutes) {
-		if (maxMinutes < MIN_MINUTES || maxMinutes > MAX_MINUTES) {
+	public List<TonightPickResponse> fitsWithin(Long watchlistId, Integer maxMinutes) {
+		if (maxMinutes != null && (maxMinutes < MIN_MINUTES || maxMinutes > MAX_MINUTES)) {
 			throw new IllegalArgumentException(
 				"maxMinutes must be between " + MIN_MINUTES + " and " + MAX_MINUTES + ", got " + maxMinutes
 			);
@@ -116,13 +118,14 @@ public class TonightService {
 		List<TonightPickResponse> picks = new ArrayList<>();
 		picks.addAll(moviePicks(movies, titlesById, maxMinutes));
 		picks.addAll(showPicks(shows, maxMinutes));
-		picks.sort(Comparator.comparing(TonightPickResponse::runtimeMinutes)
+		picks.sort(Comparator.comparing(
+				TonightPickResponse::runtimeMinutes, Comparator.nullsLast(Comparator.naturalOrder()))
 			.thenComparing(TonightPickResponse::entryId));
 		return picks;
 	}
 
 	private List<TonightPickResponse> moviePicks(
-		List<WatchlistEntry> movies, Map<Long, Title> titlesById, int maxMinutes
+		List<WatchlistEntry> movies, Map<Long, Title> titlesById, Integer maxMinutes
 	) {
 		if (movies.isEmpty()) {
 			return List.of();
@@ -140,13 +143,13 @@ public class TonightService {
 			TmdbTitleCache cached = cacheById.get(TmdbCacheKey.movie(titlesById.get(entry.getTitleId()).getExternalId()));
 			Integer runtime = cached != null ? cached.getRuntimeMinutes() : null;
 			if (fits(runtime, maxMinutes)) {
-				picks.add(new TonightPickResponse(entry.getId(), TitleType.MOVIE, runtime, null, null));
+				picks.add(new TonightPickResponse(entry.getId(), TitleType.MOVIE, runtime, null, null, null, null));
 			}
 		}
 		return picks;
 	}
 
-	private List<TonightPickResponse> showPicks(List<WatchlistEntry> shows, int maxMinutes) {
+	private List<TonightPickResponse> showPicks(List<WatchlistEntry> shows, Integer maxMinutes) {
 		if (shows.isEmpty()) {
 			return List.of();
 		}
@@ -166,15 +169,16 @@ public class TonightService {
 			Integer runtime = next.getRuntimeMinutes();
 			if (fits(runtime, maxMinutes)) {
 				picks.add(new TonightPickResponse(
-					entry.getId(), TitleType.TV, runtime, next.getSeasonNumber(), next.getEpisodeNumber()
+					entry.getId(), TitleType.TV, runtime, next.getSeasonNumber(), next.getEpisodeNumber(),
+					next.getName(), next.getAirDate() != null ? next.getAirDate().toLocalDate() : null
 				));
 			}
 		}
 		return picks;
 	}
 
-	/** A null or nonsensical runtime is unknown, and unknown never fits. */
-	private boolean fits(Integer runtimeMinutes, int maxMinutes) {
-		return runtimeMinutes != null && runtimeMinutes > 0 && runtimeMinutes <= maxMinutes;
+	/** A null or nonsensical runtime is unknown, and unknown never fits. Without a window, all fit. */
+	private boolean fits(Integer runtimeMinutes, Integer maxMinutes) {
+		return maxMinutes == null || runtimeMinutes != null && runtimeMinutes > 0 && runtimeMinutes <= maxMinutes;
 	}
 }
