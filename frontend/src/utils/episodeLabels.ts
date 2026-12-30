@@ -17,10 +17,10 @@ export function formatEpisodeCode(season: number, episode: number): string {
   return `S${season}E${episode}`
 }
 
-export function isFutureDate(dateStr: string | null): boolean {
+export function isFutureDate(dateStr: string | null, now = new Date()): boolean {
   if (!dateStr) return false
   try {
-    return new Date(dateStr + 'T00:00:00') > new Date()
+    return new Date(dateStr + 'T00:00:00') > now
   } catch {
     return false
   }

@@ -2027,6 +2027,21 @@ cached**, so neither can be suggested.
 ⚠️ **The picked poster's height depends on the dialog's other rows** (`.tonight-pick`). Adding a row
 can push the title and "Open" out of view on a short phone, which only a real browser shows.
 
+## The order of "Continue watching" (#492)
+
+Home shows four titles from Watching: first those with something to watch now, then shows that are
+caught up or whose next episode hasn't aired or has no date. Each group is sorted by last activity,
+as in Library's "Recently updated" (#461). Movies and unstarted shows count as something to watch;
+an unstarted show has no `episodeProgress`, so its first air date isn't known here. The rules are in
+`utils/continueWatching.ts`.
+
+⚠️ **Rows must not move while Home is open.** The order comes from the entries as they were loaded, so
+don't write new progress into them. Whether an episode has aired is judged at the time they were
+loaded (`loadedAt`), or a row could jump at midnight, possibly without its "Up next".
+
+Known gap: a sign-in token refresh replaces `api`, so Home loads again and takes the new order. If
+marking an episode triggers the refresh, its row can move right after the tap.
+
 ## Compact Library header (#460)
 
 On a phone the header is three rows, so it ends about 297px down at 390px wide, and cards start about 369px down, below the sort menu (#461): the list name
@@ -2073,7 +2088,8 @@ next to `status` and `genres`; an unknown value means the default.
 - **Recently added is the default**, because it was the order before the menu existed and titles
   don't move around as you watch. It is left out of the URL.
 - **Recently updated counts watched episodes.** Watching one doesn't change an entry's `updatedAt`,
-  so the later of that and `episodeProgress.lastWatchedAt` is used. Home still uses `updatedAt` alone.
+  so the later of that and `episodeProgress.lastWatchedAt` is used. Home's "Continue watching" shares
+  this (#492).
 - **Shortest uses the entry's `runtimeMinutes`**: a movie's length, or a show's next episode (the
   first, if unstarted). `/tonight` wasn't reused because it leaves out Watched titles. Unknown
   runtimes come last, and so do caught-up shows, which have no next episode.

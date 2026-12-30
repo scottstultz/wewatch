@@ -13,6 +13,7 @@ import { useCanEdit } from '../hooks/useCanEdit'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { useUpNext } from '../hooks/useUpNext'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { continueWatchingFrom } from '../utils/continueWatching'
 import { formatEpisodeCode, formatUpcomingDate } from '../utils/episodeLabels'
 import { entryLink } from '../utils/titleLinks'
 import type { ReturningEpisode, WatchlistEntryResponse, WatchStatus } from '../types/api'
@@ -25,13 +26,6 @@ interface TileRowProps {
   showStatusBadge?: boolean
   subtitle?: string
   children?: ReactNode
-}
-
-function continueWatchingFrom(entries: WatchlistEntryResponse[]) {
-  return entries
-    .filter(e => e.status === 'WATCHING')
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, 4)
 }
 
 function TileRow({ entry, watchlistId, showStatusBadge, subtitle, children }: TileRowProps) {
@@ -70,6 +64,8 @@ function HomePage() {
   // badge and this panel share one fetch. markAllSeen clears the badge once the panel is viewed.
   const { returning, markAllSeen } = useReturningNotifications()
   const [entries, setEntries] = useState<WatchlistEntryResponse[]>([])
+  // Decides which episodes have aired, so "Continue watching" keeps its order while the page is open (#492)
+  const [loadedAt, setLoadedAt] = useState(() => new Date())
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showTonight, setShowTonight] = useState(false)
@@ -87,8 +83,10 @@ function HomePage() {
     api.getWatchlistEntries(selectedWatchlist.id)
       .then(data => {
         if (cancelled) return
+        const now = new Date()
         setEntries(data)
-        loadUpNext(continueWatchingFrom(data))
+        setLoadedAt(now)
+        loadUpNext(continueWatchingFrom(data, now))
       })
       .catch(() => { if (!cancelled) setError('Failed to load watchlist data.') })
       .finally(() => { if (!cancelled) setIsLoading(false) })
@@ -111,10 +109,10 @@ function HomePage() {
     // Withdraws the Undo of the last episode, which would leave it unwatched
     void undoable.flush()
 
-    const shown = new Set(continueWatchingFrom(entries).map(e => e.id))
+    const shown = new Set(continueWatchingFrom(entries, loadedAt).map(e => e.id))
     setEntries(setStatus('WATCHED'))
     // Another show can move up into "Continue watching", and has no "Up next" yet
-    loadUpNext(continueWatchingFrom(setStatus('WATCHED')(entries)).filter(e => !shown.has(e.id)))
+    loadUpNext(continueWatchingFrom(setStatus('WATCHED')(entries), loadedAt).filter(e => !shown.has(e.id)))
     try {
       await api.updateWatchlistEntry(watchlistId, id, 'WATCHED')
     } catch {
@@ -125,7 +123,7 @@ function HomePage() {
   }
 
   const hasEntries = !isLoading && !error && entries.length > 0
-  const continueWatching = continueWatchingFrom(entries)
+  const continueWatching = continueWatchingFrom(entries, loadedAt)
 
   const recentlyAdded = [...entries]
     .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
