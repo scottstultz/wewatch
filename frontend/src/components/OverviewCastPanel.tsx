@@ -80,7 +80,7 @@ function OverviewCastPanel({ overview, cast, details, moreLikeThis, onShowMoreLi
           ))}
         </div>
       ) : (
-        <h3>{TAB_LABELS[activeTab]}</h3>
+        <h2>{TAB_LABELS[activeTab]}</h2>
       )}
 
       {activeTab === 'overview' && (

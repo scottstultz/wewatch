@@ -13,6 +13,7 @@ import ViewOnlyNote from '../components/ViewOnlyNote'
 import WhereToWatch from '../components/WhereToWatch'
 import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { formatRuntime } from '../utils/formatDuration'
 import { formatYear } from '../utils/formatYear'
 import type { TitleDetailResponse, TitleRating, TitleSearchResponse, TitleType, WatchStatus } from '../types/api'
@@ -252,6 +253,8 @@ function TitleDetailPage() {
 
   // Use the navigation hint for instant paint while the full detail loads.
   const name = detail?.name ?? hint?.name ?? ''
+  const pageName = name || 'Title details'
+  usePageTitle(pageName)
   const posterUrl = detail?.posterUrl ?? hint?.posterUrl ?? null
   const displayType = detail?.type ?? hint?.type ?? type
   const year = formatYear(detail?.releaseDate ?? hint?.releaseDate ?? null)
@@ -270,6 +273,7 @@ function TitleDetailPage() {
   if (error && !detail) {
     return (
       <div className="page">
+        <h1 className="visually-hidden">{pageName}</h1>
         <p className="search-status search-status-error">{error}</p>
         <button className="show-detail-back-btn" onClick={goBack}>
           &#8592; {backLabel}
@@ -302,7 +306,9 @@ function TitleDetailPage() {
                   {displayType === 'MOVIE' ? 'Movie' : 'TV Show'}
                 </span>
               )}
-              <h2 className="show-detail-title">{name}</h2>
+              <h1 className="show-detail-title">
+                {name || <span className="visually-hidden">{pageName}</span>}
+              </h1>
 
               <div className="title-detail-meta">
                 {year && <span>{year}</span>}
@@ -416,7 +422,7 @@ function TitleDetailPage() {
 
       {displayType === 'TV' && detail?.seasons && detail.seasons.length > 0 && (
         <section className="panel">
-          <h3>Seasons</h3>
+          <h2>Seasons</h2>
           <ul className="title-detail-season-list">
             {detail.seasons.map(s => (
               <li key={s.seasonNumber} className="title-detail-season-row">

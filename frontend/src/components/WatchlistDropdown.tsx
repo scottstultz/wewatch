@@ -69,7 +69,7 @@ function WatchlistDropdown({
 
   return (
     <div className="watchlist-dropdown" ref={containerRef}>
-      <h2>
+      <h1>
         <button
           className="watchlist-dropdown-trigger"
           onClick={handleToggle}
@@ -79,7 +79,7 @@ function WatchlistDropdown({
           <span className="watchlist-dropdown-name">{selectedName}</span>
           <span className="watchlist-dropdown-caret" aria-hidden="true">&#9662;</span>
         </button>
-      </h2>
+      </h1>
 
       {isOpen && (
         <ul className="watchlist-dropdown-menu" role="listbox">

@@ -18,7 +18,7 @@ function StatusDialog({ name, current, onSelect, onRemove, onClose }: StatusDial
   return (
     <Dialog label={`Change status of ${name}`} className="list-manage-modal" onClose={onClose}>
       <button className="list-manage-close" onClick={onClose} aria-label="Close">×</button>
-      <h3 className="list-manage-title status-dialog-title">{name}</h3>
+      <h2 className="list-manage-title status-dialog-title">{name}</h2>
       <StatusPicker current={current} onSelect={onSelect} onRemove={onRemove} />
     </Dialog>
   )

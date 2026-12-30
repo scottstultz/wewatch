@@ -902,7 +902,7 @@ describe('LibraryPage dialogs return focus (#453)', () => {
 describe('LibraryPage compact header (#460)', () => {
   const other: WatchlistResponse = { ...watchlist, id: 2, name: 'Other List', isDefault: false }
   const switcher = (name: string) =>
-    within(screen.getByRole('heading', { level: 2 })).getByRole('button', { name })
+    within(screen.getByRole('heading', { level: 1 })).getByRole('button', { name })
   const tabs = () => within(screen.getByRole('group', { name: 'Status' }))
 
   it('shows the list name once, as the heading that opens the switcher', async () => {
@@ -947,7 +947,7 @@ describe('LibraryPage compact header (#460)', () => {
     render(<MemoryRouter><WatchlistProvider><LibraryPage /></WatchlistProvider></MemoryRouter>)
     await act(async () => {})
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Your watchlist' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Your watchlist' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Manage list' })).not.toBeInTheDocument()
   })
 

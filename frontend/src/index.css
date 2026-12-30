@@ -51,6 +51,18 @@ a {
   min-height: 100vh;
 }
 
+/* Out of sight but still read by screen readers, for a page with no visible heading (#454) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .error-boundary {
   min-height: 100vh;
   display: flex;
@@ -128,9 +140,8 @@ a {
 
 .mobile-title,
 .brand-title,
-.hero-copy h2,
-.panel h2,
-.panel h3 {
+.hero-copy h1,
+.panel h2 {
   color: #f8fafc;
 }
 
@@ -173,7 +184,8 @@ a {
   gap: 10px;
 }
 
-.hero-copy h2 {
+/* Only h1: Manage list opens inside this header, and its h2 title has its own size (#454) */
+.hero-copy h1 {
   font-size: 1.625rem;
   line-height: 1.1;
 }
@@ -217,8 +229,7 @@ a {
   font-weight: 700;
 }
 
-.panel h2,
-.panel h3 {
+.panel h2 {
   margin: 0 0 6px;
   font-size: 1.0625rem;
 }
@@ -1099,7 +1110,7 @@ a {
 
 /* ── Overview / Cast panel (#295) ─────────────────────────── */
 
-/* Sits where the panel's <h3> used to, so it needs the heading's bottom gap */
+/* Sits where the panel's heading used to, so it needs the heading's bottom gap */
 .overview-cast-tabs {
   margin-bottom: 14px;
 }

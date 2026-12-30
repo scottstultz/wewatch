@@ -49,7 +49,7 @@ function MarkUpToDialog({ titleId, seasons, seasonNumber, episodeNumber, isWatch
 
   return (
     <Dialog label={title} describedBy="mark-up-to-text" className="list-manage-modal" onClose={onClose}>
-      <h3 className="list-manage-title">{title}</h3>
+      <h2 className="list-manage-title">{title}</h2>
       <p id="mark-up-to-text" className="mark-up-to-text" role="status">{text}</p>
       <div className="mark-up-to-actions">
         <button className="watchlist-cancel-btn" onClick={onClose}>

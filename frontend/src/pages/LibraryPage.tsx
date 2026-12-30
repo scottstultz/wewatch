@@ -14,6 +14,7 @@ import ThumbsRating from '../components/ThumbsRating'
 import UndoSnackbar from '../components/UndoSnackbar'
 import { useCanEdit } from '../hooks/useCanEdit'
 import { useUndoableAction } from '../hooks/useUndoableAction'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { caughtUpLabel, formatUpcomingDate, isFutureDate } from '../utils/episodeLabels'
 import { mergeGenreCatalog, presentGenres } from '../utils/genreCatalog'
 import { DEFAULT_SORT, SORT_OPTIONS, parseLibrarySort, sortEntries } from '../utils/librarySort'
@@ -62,6 +63,7 @@ function ManageIcon() {
 }
 
 function LibraryPage() {
+  usePageTitle('Library')
   const { user } = useAuth()
   const api = useApi()
   const {
@@ -319,7 +321,7 @@ function LibraryPage() {
                 onCreateNew={() => setShowCreateForm(v => !v)}
               />
             ) : (
-              <h2>Your watchlist</h2>
+              <h1>Your watchlist</h1>
             )}
 
             {selectedWatchlist && (

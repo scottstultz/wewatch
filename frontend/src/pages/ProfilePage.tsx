@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApi } from '../contexts/AuthContext'
+import { usePageTitle } from '../hooks/usePageTitle'
 import JustWatchAttribution from '../components/JustWatchAttribution'
 import type { WatchProvider, WatchRegion } from '../types/api'
 
@@ -10,6 +11,7 @@ const COLLAPSED_PROVIDER_COUNT = 24
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
 function ProfilePage() {
+  usePageTitle('Profile')
   const api = useApi()
   const [userId, setUserId] = useState<number | null>(null)
   const [regions, setRegions] = useState<WatchRegion[]>([])
@@ -89,7 +91,7 @@ function ProfilePage() {
       <section className="hero-panel compact-panel">
         <div className="hero-copy">
           <p className="section-kicker">Profile</p>
-          <h2>Your streaming services.</h2>
+          <h1>Your streaming services.</h1>
           <p>
             Tell WeWatch what you subscribe to and suggestions will favor titles
             you can actually press play on, with availability badges on tiles.
@@ -99,7 +101,7 @@ function ProfilePage() {
 
       <section className="stack-list">
         <article className="panel">
-          <h3>Streaming services</h3>
+          <h2>Streaming services</h2>
           {loadError && <p className="search-status search-status-error">{loadError}</p>}
 
           <div className="settings-field-row">

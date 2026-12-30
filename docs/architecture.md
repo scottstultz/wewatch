@@ -2126,3 +2126,18 @@ Every field has a visible label or an `aria-label`; a placeholder alone doesn't 
 form uses visible labels and still renders only when asked for (#430).
 
 jsdom has no layout, so check sizes and overlaps with `elementFromPoint` in a real browser.
+
+## Page titles and headings (#454)
+
+Every page calls `usePageTitle(name)`, which sets the tab title to "Name · WeWatch", and has exactly
+one `h1`. Panels, Discover shelves and dialog titles are `h2`. Until a details page knows its name, or
+if loading fails, both read "Title details", "Show details" or "Person details". A page with no
+visible heading, such as Home or a loading screen, has a `.visually-hidden` one.
+
+⚠️ **A new page must call `usePageTitle`.** Nothing resets the title on leaving, so it would keep the
+previous page's.
+
+⚠️ **Never add `.hero-copy h2` back to `index.css`.** The Manage list dialog opens inside that header,
+and the rule would enlarge its title.
+
+`pageStructure.test.tsx` checks titles and heading order on every route; add new pages to it.
