@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import DiscoverPage from './DiscoverPage'
 import HomePage from './HomePage'
 import LibraryPage from './LibraryPage'
+import ShowDetailPage from './ShowDetailPage'
 import TitleDetailPage from './TitleDetailPage'
 import { ReturningNotificationsProvider } from '../contexts/ReturningNotificationsContext'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
@@ -20,6 +21,8 @@ const mockApi = {
   getGenres: vi.fn(),
   getMe: vi.fn(),
   getTonightCandidates: vi.fn(),
+  getSeasons: vi.fn(),
+  getEpisodeProgress: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -67,6 +70,7 @@ const entry: WatchlistEntryResponse = {
   myRating: null,
   genreIds: [],
   providerIds: [],
+  runtimeMinutes: null,
 }
 
 function LocationProbe() {
@@ -83,6 +87,7 @@ function renderAt(path: string) {
             <Route path="/home" element={<HomePage />} />
             <Route path="/discover" element={<DiscoverPage />} />
             <Route path="/library" element={<LibraryPage />} />
+            <Route path="/library/:entryId" element={<ShowDetailPage />} />
             <Route path="/title/:type/:source/:externalId" element={<TitleDetailPage />} />
           </Routes>
           <LocationProbe />
@@ -122,6 +127,27 @@ describe('returning from a title opened by its link (#451)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to Library' }))
 
     expect(screen.getByTestId('location')).toHaveTextContent('/library?status=WATCHED')
+  })
+
+  it('goes back to the same sort and genres from a movie (#461)', async () => {
+    renderAt('/library?status=WATCHED&genres=28&sort=name')
+    await openMatrix()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Library' }))
+
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/library\?status=WATCHED&genres=28&sort=name$/)
+  })
+
+  it('goes back to the same sort and genres from a show (#461)', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([{ ...entry, type: 'TV' }])
+    mockApi.getSeasons.mockResolvedValue([])
+    mockApi.getEpisodeProgress.mockResolvedValue([])
+    renderAt('/library?status=WATCHED&genres=28&sort=name')
+    fireEvent.click(await screen.findByRole('link', { name: 'The Matrix' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to Library' }))
+
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/library\?status=WATCHED&genres=28&sort=name$/)
   })
 
   it('goes back to Home', async () => {

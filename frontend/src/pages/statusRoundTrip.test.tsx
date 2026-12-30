@@ -64,6 +64,7 @@ function makeEntry(overrides: Partial<WatchlistEntryResponse>): WatchlistEntryRe
     myRating: null,
     genreIds: [],
     providerIds: [],
+    runtimeMinutes: null,
     ...overrides,
   }
 }

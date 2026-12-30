@@ -1,4 +1,4 @@
-import type { TitleSearchResponse, WatchlistEntryResponse, WatchStatus } from '../types/api'
+import type { TitleSearchResponse, WatchlistEntryResponse } from '../types/api'
 
 /** Props to spread onto a router `<Link>`. */
 interface TitleLink {
@@ -19,16 +19,17 @@ export function titleLink(title: TitleSearchResponse): TitleLink {
 
 /**
  * Where a watchlist entry opens: the episode tracker for a show, the details page
- * for a movie, or null for an entry whose title data is missing. Pass the Library
- * tab when linking from there, so the page's back button returns to it.
+ * for a movie, or null for an entry whose title data is missing. When linking from
+ * Library pass its query string (tab, genres, sort), so the page's back button
+ * returns to the same view.
  */
 export function entryLink(
   entry: WatchlistEntryResponse,
   watchlistId: number | null,
-  libraryTab?: WatchStatus | 'ALL',
+  librarySearch?: string,
 ): TitleLink | null {
   if (entry.type === 'TV') {
-    return { to: `/library/${entry.id}?wl=${watchlistId}${libraryTab ? `&status=${libraryTab}` : ''}` }
+    return { to: `/library/${entry.id}?wl=${watchlistId}${librarySearch ? `&${librarySearch}` : ''}` }
   }
   if (entry.type !== 'MOVIE' || !entry.externalSource || !entry.externalId) return null
   const { to, state } = titleLink({
@@ -40,5 +41,5 @@ export function entryLink(
     releaseDate: null,
     posterUrl: entry.posterUrl,
   })
-  return { to, state: { ...state!, ...(libraryTab && { fromLibrary: libraryTab }) } }
+  return { to, state: { ...state!, ...(librarySearch && { fromLibrary: librarySearch }) } }
 }

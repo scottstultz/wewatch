@@ -3662,6 +3662,19 @@ div.people-row-photo {
   min-width: 0;
 }
 
+/* Above the cards rather than in the full filter row (#461) */
+.library-sort {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* A select can't hold the shared ::after tap area (#452), so it is that tall itself */
+.library-sort-select {
+  min-height: 44px;
+}
+
 .genre-filter {
   position: relative;
   flex: 0 0 auto;

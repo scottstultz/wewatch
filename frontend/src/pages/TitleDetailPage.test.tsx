@@ -56,6 +56,7 @@ const matrixEntry: WatchlistEntryResponse = {
   myRating: null,
   genreIds: [],
   providerIds: [],
+  runtimeMinutes: null,
 }
 
 function makeDetail(overrides: Partial<TitleDetailResponse> = {}): TitleDetailResponse {

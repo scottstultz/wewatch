@@ -73,6 +73,7 @@ function makeEntry(
     myRating,
     genreIds: [],
     providerIds: [],
+    runtimeMinutes: null,
     ...overrides,
   }
 }
@@ -541,7 +542,7 @@ describe('LibraryPage undo a removal (#448)', () => {
     type: 'TV',
     genreIds: [18],
     episodeProgress: {
-      watchedCount: 3, lastWatchedSeason: 1, lastWatchedEpisode: 3, nextSeason: 1, nextEpisode: 4,
+      watchedCount: 3, lastWatchedSeason: 1, lastWatchedEpisode: 3, lastWatchedAt: null, nextSeason: 1, nextEpisode: 4,
       nextEpisodeName: null, nextAirDate: null, nextRuntimeMinutes: null, showStatus: null,
     },
   })
@@ -762,6 +763,104 @@ describe('LibraryPage field names (#452)', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ New list' }))
 
     expect(screen.getByRole('textbox', { name: 'New list name' })).toBeInTheDocument()
+  })
+})
+
+describe('LibraryPage sorting (#461)', () => {
+  const SORTABLE = [
+    { name: 'Heat', addedAt: '2026-03-04T00:00:00Z', updatedAt: '2026-03-04T00:00:00Z', runtimeMinutes: 170, genreIds: [28] },
+    { name: 'Alien', addedAt: '2026-03-03T00:00:00Z', updatedAt: '2026-05-01T00:00:00Z', runtimeMinutes: null, genreIds: [28] },
+    { name: 'Clue', addedAt: '2026-03-02T00:00:00Z', updatedAt: '2026-04-01T00:00:00Z', runtimeMinutes: 94, genreIds: [35] },
+    { name: 'Big', addedAt: '2026-03-01T00:00:00Z', updatedAt: '2026-06-01T00:00:00Z', runtimeMinutes: 104, genreIds: [28] },
+  ]
+  // The same four titles under each status, so every tab has something to order
+  const entries = (['WANT_TO_WATCH', 'WATCHING', 'WATCHED'] as const).flatMap((status, s) =>
+    SORTABLE.map((fields, i) => makeEntry(null, { ...fields, status, id: 100 * s + i, titleId: 100 * s + i })))
+
+  const LocationProbe = () => <span data-testid="search">{useLocation().search}</span>
+
+  async function renderSorted(search = '') {
+    mockApi.getWatchlistEntries.mockResolvedValue(entries)
+    mockApi.getGenres.mockResolvedValue(CATALOG)
+    render(
+      <MemoryRouter initialEntries={[`/library${search}`]}>
+        <WatchlistProvider>
+          <LibraryPage />
+          <LocationProbe />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('button', { name: /^Genres/ })
+  }
+
+  const sortMenu = () => screen.getByRole('combobox', { name: 'Sort' })
+  const choose = (value: string) => fireEvent.change(sortMenu(), { target: { value } })
+  const names = () => [...document.querySelectorAll('.title-name')].map(el => el.textContent)
+
+  it('starts with recently added, the order entries arrive in', async () => {
+    await renderSorted()
+
+    expect(names()).toEqual(['Heat', 'Alien', 'Clue', 'Big'])
+    expect(sortMenu()).toHaveDisplayValue('Recently added')
+  })
+
+  it.each([
+    ['added', 'Recently added', ['Heat', 'Alien', 'Clue', 'Big']],
+    ['updated', 'Recently updated', ['Big', 'Alien', 'Clue', 'Heat']],
+    ['name', 'A–Z', ['Alien', 'Big', 'Clue', 'Heat']],
+    ['shortest', 'Shortest', ['Clue', 'Big', 'Heat', 'Alien']],
+  ])('orders every tab by %s and shows the choice', async (value, label, expected) => {
+    await renderSorted('?sort=name')
+
+    choose(value)
+
+    for (const tab of ['Want to Watch', 'Watching', 'Watched']) {
+      fireEvent.click(screen.getByRole('button', { name: tab }))
+      expect(names()).toEqual(expected)
+      expect(sortMenu()).toHaveDisplayValue(label)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(names()).toEqual(expected.flatMap(name => [name, name, name]))
+  })
+
+  it('combines with the genre filter and search', async () => {
+    await renderSorted('?genres=28&sort=shortest')
+    expect(names()).toEqual(['Big', 'Heat', 'Alien'])
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search your library' }), { target: { value: 'i' } })
+
+    expect(names()).toEqual(['Big', 'Alien'])
+  })
+
+  it('keeps the choice in the URL next to the other filters, and the default out of it', async () => {
+    await renderSorted('?status=WATCHED&genres=28')
+
+    choose('name')
+    expect(screen.getByTestId('search')).toHaveTextContent('?status=WATCHED&genres=28&sort=name')
+
+    choose('added')
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\?status=WATCHED&genres=28$/)
+  })
+
+  it('falls back to recently added for an unknown sort', async () => {
+    await renderSorted('?sort=nonsense')
+
+    expect(names()).toEqual(['Heat', 'Alien', 'Clue', 'Big'])
+    expect(sortMenu()).toHaveDisplayValue('Recently added')
+  })
+
+  it('offers no sort for an empty list', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([])
+    render(
+      <MemoryRouter>
+        <WatchlistProvider>
+          <LibraryPage />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText(/No titles in progress/)
+
+    expect(screen.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument()
   })
 })
 

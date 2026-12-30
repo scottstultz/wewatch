@@ -33,7 +33,7 @@ public interface EpisodeProgressRepository extends JpaRepository<EpisodeProgress
 	List<EpisodeProgressCounts> summarizeByEntryIds(@Param("entryIds") List<Long> entryIds);
 
 	@Query("SELECT ep.watchlistEntryId AS entryId, ep.seasonNumber AS seasonNumber, " +
-		"ep.episodeNumber AS episodeNumber FROM EpisodeProgress ep " +
+		"ep.episodeNumber AS episodeNumber, ep.watchedAt AS watchedAt FROM EpisodeProgress ep " +
 		"WHERE ep.watched = true AND ep.watchlistEntryId IN :entryIds " +
 		"AND ep.watchedAt = (SELECT MAX(ep2.watchedAt) FROM EpisodeProgress ep2 " +
 		"WHERE ep2.watchlistEntryId = ep.watchlistEntryId AND ep2.watched = true)")

@@ -437,8 +437,8 @@ class TmdbCacheServiceTest {
 			service.cacheIdsByTitleId(List.of(matrix, thrones), REGION, List.of(8, 1899));
 
 		assertThat(cacheIds).containsOnly(
-			Map.entry(1L, new TmdbCacheService.TitleCacheIds(List.of(28, 878), List.of(8))),
-			Map.entry(2L, new TmdbCacheService.TitleCacheIds(List.of(10765, 18), List.of(1899))));
+			Map.entry(1L, new TmdbCacheService.TitleCacheIds(List.of(28, 878), List.of(8), null)),
+			Map.entry(2L, new TmdbCacheService.TitleCacheIds(List.of(10765, 18), List.of(1899), null)));
 		verify(titleCacheRepository, times(1)).findAllById(anyIterable());
 	}
 
@@ -491,7 +491,7 @@ class TmdbCacheServiceTest {
 			.thenReturn(List.of(cacheRow("603", TitleType.MOVIE, List.of(28), Map.of(REGION, List.of(8, 9)))));
 
 		assertThat(service.cacheIdsByTitleId(List.of(title(1L, "603", TitleType.MOVIE)), REGION, List.of(8)))
-			.containsOnly(Map.entry(1L, new TmdbCacheService.TitleCacheIds(List.of(28), List.of(8))));
+			.containsOnly(Map.entry(1L, new TmdbCacheService.TitleCacheIds(List.of(28), List.of(8), null)));
 	}
 
 	@Test
@@ -500,7 +500,7 @@ class TmdbCacheServiceTest {
 			.thenReturn(List.of(cacheRow("603", TitleType.MOVIE, List.of(28), Map.of("GB", List.of(8)))));
 
 		assertThat(service.cacheIdsByTitleId(List.of(title(1L, "603", TitleType.MOVIE)), REGION, List.of(8)))
-			.containsOnly(Map.entry(1L, new TmdbCacheService.TitleCacheIds(List.of(28), List.of())));
+			.containsOnly(Map.entry(1L, new TmdbCacheService.TitleCacheIds(List.of(28), List.of(), null)));
 	}
 
 	@Test
@@ -509,7 +509,17 @@ class TmdbCacheServiceTest {
 			.thenReturn(List.of(cacheRow("603", TitleType.MOVIE, List.of(28), Map.of(REGION, List.of(8)))));
 
 		assertThat(service.cacheIdsByTitleId(List.of(title(1L, "603", TitleType.MOVIE)), REGION, null))
-			.containsOnly(Map.entry(1L, new TmdbCacheService.TitleCacheIds(List.of(28), List.of())));
+			.containsOnly(Map.entry(1L, new TmdbCacheService.TitleCacheIds(List.of(28), List.of(), null)));
+	}
+
+	@Test
+	void cacheIdsByTitleIdCarriesTheMovieRuntime() {
+		TmdbTitleCache row = cacheRow("603", TitleType.MOVIE, List.of(28), null);
+		row.setRuntimeMinutes(136);
+		when(titleCacheRepository.findAllById(anyIterable())).thenReturn(List.of(row));
+
+		assertThat(service.cacheIdsByTitleId(List.of(title(1L, "603", TitleType.MOVIE)), REGION, null).get(1L).runtimeMinutes())
+			.isEqualTo(136);
 	}
 
 	private Title title(Long id, String externalId, TitleType type) {

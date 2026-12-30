@@ -61,6 +61,7 @@ const severanceEntry: WatchlistEntryResponse = {
   myRating: null,
   genreIds: [],
   providerIds: [],
+  runtimeMinutes: null,
 }
 
 const severanceReturning: ReturningEpisode = {
@@ -190,7 +191,7 @@ describe('HomePage tiles open from a real link (#451)', () => {
 
 describe('HomePage up next (#455)', () => {
   const upTo = (nextEpisode: number): EpisodeProgressSummary => ({
-    watchedCount: nextEpisode - 1, lastWatchedSeason: 1, lastWatchedEpisode: nextEpisode - 1,
+    watchedCount: nextEpisode - 1, lastWatchedSeason: 1, lastWatchedEpisode: nextEpisode - 1, lastWatchedAt: null,
     nextSeason: 1, nextEpisode, nextEpisodeName: `Episode ${nextEpisode}`,
     nextAirDate: '2020-01-01', nextRuntimeMinutes: 46, showStatus: null,
   })
@@ -325,7 +326,7 @@ describe('HomePage content first (#456)', () => {
 
 describe('HomePage finished shows (#459)', () => {
   const progress = (nextEpisode: number | null, showStatus: string | null = null): EpisodeProgressSummary => ({
-    watchedCount: nextEpisode ? nextEpisode - 1 : 9, lastWatchedSeason: 1, lastWatchedEpisode: nextEpisode ? nextEpisode - 1 : 9,
+    watchedCount: nextEpisode ? nextEpisode - 1 : 9, lastWatchedSeason: 1, lastWatchedEpisode: nextEpisode ? nextEpisode - 1 : 9, lastWatchedAt: null,
     nextSeason: nextEpisode && 1, nextEpisode, nextEpisodeName: null,
     nextAirDate: nextEpisode ? '2020-01-01' : null, nextRuntimeMinutes: null, showStatus,
   })
