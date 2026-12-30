@@ -728,3 +728,79 @@ describe('DiscoverPage add confirmation (#462)', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })
 })
+
+describe('DiscoverPage while loading (#468)', () => {
+  const never = () => new Promise<never>(() => {})
+  const grid = () => document.querySelector('.placeholder-grid')
+  const shelves = () => document.querySelectorAll('.placeholder-shelf')
+  const search = (text: string) =>
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: text } })
+
+  it('shows shelves while suggestions load, and says so once', async () => {
+    mockApi.getSuggestions.mockImplementation(never)
+    renderPage()
+
+    await waitFor(() => expect(mockApi.getSuggestions).toHaveBeenCalled())
+    expect(shelves().length).toBeGreaterThan(1)
+    expect(await screen.findByText('Loading suggestions…')).toBe(screen.getByRole('status'))
+  })
+
+  it('shows none once there are no suggestions, or without a list', async () => {
+    mockApi.getSuggestions.mockResolvedValue([])
+    const view = renderPage()
+    await waitFor(() => expect(shelves()).toHaveLength(0))
+    view.unmount()
+
+    mockApi.getWatchlists.mockResolvedValue([])
+    renderPage()
+    await waitFor(() => expect(shelves()).toHaveLength(0))
+  })
+
+  it('shows a grid while browsing genres loads', async () => {
+    mockApi.browseByGenre.mockImplementation(never)
+    render(
+      <MemoryRouter initialEntries={['/discover?genres=35&medium=MOVIE']}>
+        <WatchlistProvider><DiscoverPage /></WatchlistProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Finding Comedy…')).toBe(screen.getByRole('status'))
+    expect(grid()).toBeInTheDocument()
+    expect(shelves()).toHaveLength(0)
+  })
+
+  it('shows a grid for a first search, from the first letter', async () => {
+    await renderWithShelves()
+    mockApi.searchTitles.mockImplementation(never)
+
+    search('dune')
+
+    expect(grid()).toBeInTheDocument()
+    expect(await screen.findByText('Searching…')).toBe(screen.getByRole('status'))
+  })
+
+  it('keeps the results on screen while a changed search loads', async () => {
+    await renderWithShelves()
+    mockApi.searchTitles.mockResolvedValue({ titles: [makeTitle('1', 'Dune')], people: [] })
+    search('dune')
+    expect(await screen.findByText('Dune')).toBeInTheDocument()
+    expect(grid()).toBeNull()
+
+    mockApi.searchTitles.mockImplementation(never)
+    search('dune p')
+    await screen.findByText('Searching…')
+
+    expect(screen.getByText('Dune')).toBeInTheDocument()
+    expect(grid()).toBeNull()
+  })
+
+  it('shows only the error when a search fails', async () => {
+    await renderWithShelves()
+    mockApi.searchTitles.mockRejectedValue(new Error('down'))
+    search('dune')
+
+    expect(await screen.findByText('Search failed. Please try again.')).toBeInTheDocument()
+    expect(grid()).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+})

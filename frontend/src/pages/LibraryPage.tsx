@@ -7,6 +7,8 @@ import WatchlistDropdown from '../components/WatchlistDropdown'
 import GenreFilter from '../components/GenreFilter'
 import JustWatchAttribution from '../components/JustWatchAttribution'
 import ListManageModal from '../components/ListManageModal'
+import LoadingStatus from '../components/LoadingStatus'
+import { PosterGridPlaceholder } from '../components/Placeholders'
 import RollTheDiceModal, { MIN_PICKS } from '../components/RollTheDiceModal'
 import StatusBadge from '../components/StatusBadge'
 import { STATUS_LABELS } from '../components/StatusPicker'
@@ -78,7 +80,8 @@ function LibraryPage() {
 
   const [searchParams, setSearchParams] = useSearchParams()
   const [loadedEntries, setEntries] = useState<WatchlistEntryResponse[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  // The list the entries belong to, so another list's never show under its name (#468)
+  const [loadedListId, setLoadedListId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const VALID_STATUSES: (WatchStatus | 'ALL')[] = ['ALL', 'WANT_TO_WATCH', 'WATCHING', 'WATCHED']
@@ -93,7 +96,9 @@ function LibraryPage() {
   // Undo or a failed removal only has to show them again. Ids stay here after the
   // removal succeeds; they are never reused.
   const [removedIds, setRemovedIds] = useState<Set<number>>(new Set())
-  const entries = loadedEntries.filter(e => !removedIds.has(e.id))
+  const isPending = !error && (selectedWatchlistId === null || loadedListId !== selectedWatchlistId)
+  const keptEntries = loadedEntries.filter(e => !removedIds.has(e.id))
+  const entries = loadedListId === selectedWatchlistId ? keptEntries : []
   const { message: undoMessage, error: undoError, start: startUndoable, undo, flush } = useUndoableAction()
   const [searchQuery, setSearchQuery] = useState('')
   const [genreCatalog, setGenreCatalog] = useState<GenreCatalog | null>(null)
@@ -144,13 +149,15 @@ function LibraryPage() {
     if (!selectedWatchlistId) return
     let cancelled = false
 
-    setIsLoading(true)
     setError(null)
 
     api.getWatchlistEntries(selectedWatchlistId)
-      .then(data => { if (!cancelled) setEntries(data) })
+      .then(data => {
+        if (cancelled) return
+        setEntries(data)
+        setLoadedListId(selectedWatchlistId)
+      })
       .catch(() => { if (!cancelled) setError('Failed to load your library. Please try again.') })
-      .finally(() => { if (!cancelled) setIsLoading(false) })
 
     return () => { cancelled = true }
   }, [api, selectedWatchlistId])
@@ -252,9 +259,10 @@ function LibraryPage() {
   }
 
   // Genre filter (#382). Options come from the loaded entries, so only genres actually on
-  // this list are offered; the trigger is hidden entirely when that comes back empty.
+  // this list are offered; the trigger is hidden entirely when that comes back empty. While
+  // another list loads they are still the previous list's, so the button doesn't blink out.
   const genreNames = mergeGenreCatalog(genreCatalog)
-  const genreOptions = presentGenres(entries.map(e => e.genreIds), genreNames)
+  const genreOptions = presentGenres(keptEntries.map(e => e.genreIds), genreNames)
   const urlGenreIds = (searchParams.get('genres') ?? '')
     .split(',')
     .filter(part => part !== '')
@@ -308,6 +316,7 @@ function LibraryPage() {
 
   return (
     <div className="page">
+      <LoadingStatus loading={isPending} />
       <section className="hero-panel compact-panel">
         <div className="hero-copy">
           <p className="section-kicker">Library</p>
@@ -423,7 +432,7 @@ function LibraryPage() {
             never shown once they are, never while the profile is still loading. */}
         {servicesConfigured === false && <ProviderSetupPointer />}
 
-        {entries.length > 0 && (
+        {(isPending || entries.length > 0) && (
           <div className="library-sort">
             <label className="discover-picker-label" htmlFor="library-sort">Sort</label>
             <select
@@ -437,10 +446,10 @@ function LibraryPage() {
           </div>
         )}
 
-        {isLoading && <p className="search-status">Loading…</p>}
+        {isPending && <PosterGridPlaceholder library />}
         {error && <p className="search-status search-status-error">{error}</p>}
 
-        {!isLoading && !error && visible.length === 0 && (
+        {!isPending && !error && visible.length === 0 && (
           <p className="library-empty">
             {searchQuery.trim()
               ? `No titles match "${searchQuery.trim()}".`

@@ -387,3 +387,22 @@ describe('HomePage finished shows (#459)', () => {
     expect(screen.getByRole('link', { name: '5 Watching' })).toBeInTheDocument()
   })
 })
+
+describe('HomePage while loading (#468)', () => {
+  it('shows rows shaped like the content, and says so once', async () => {
+    mockApi.getWatchlistEntries.mockReturnValue(new Promise(() => {}))
+    renderHome()
+
+    expect(document.querySelectorAll('.placeholder.continue-list .title-row')).toHaveLength(4)
+    expect(document.querySelectorAll('.placeholder.title-row-list:not(.continue-list) .title-row')).toHaveLength(4)
+    expect(await screen.findByText('Loading…')).toBe(screen.getByRole('status'))
+    expect(screen.queryByRole('button', { name: 'Pick for tonight' })).toBeNull()
+  })
+
+  it('leaves none behind once loaded', async () => {
+    renderHome()
+    expect((await screen.findAllByText('Severance')).length).toBeGreaterThan(0)
+    expect(document.querySelector('.placeholder')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+})

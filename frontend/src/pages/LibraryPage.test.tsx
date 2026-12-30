@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import LibraryPage from './LibraryPage'
 import { nestedInteractive } from '../test/nestedInteractive'
 import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
-import { WatchlistProvider } from '../contexts/WatchlistContext'
+import { useWatchlists, WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
 import type { GenreCatalog, MemberRole, TitleRating, WatchlistEntryResponse, WatchlistResponse } from '../types/api'
 
@@ -999,5 +999,80 @@ describe('LibraryPage compact header (#460)', () => {
 
       expect(screen.getByRole('group', { name: 'Status' }).scrollLeft).toBe(50)
     })
+  })
+})
+
+describe('LibraryPage while loading (#468)', () => {
+  const second: WatchlistResponse = { ...watchlist, id: 2, name: 'Family', type: 'SHARED', isDefault: false }
+  const never = () => new Promise<never>(() => {})
+  const grid = () => document.querySelector('.placeholder-grid')
+
+  function Switcher() {
+    const { selectWatchlist, refreshWatchlists } = useWatchlists()
+    return (
+      <>
+        <button onClick={() => selectWatchlist(2)}>Go to list 2</button>
+        <button onClick={() => void refreshWatchlists()}>Refresh</button>
+      </>
+    )
+  }
+
+  function renderWithSwitcher() {
+    render(
+      <MemoryRouter>
+        <WatchlistProvider>
+          <Switcher />
+          <LibraryPage />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows a poster grid, and says so once', async () => {
+    mockApi.getWatchlistEntries.mockImplementation(never)
+    renderWithSwitcher()
+
+    expect(grid()).toBeInTheDocument()
+    expect(await screen.findByText('Loading…')).toBe(screen.getByRole('status'))
+  })
+
+  it('replaces the previous list’s cards while another list loads', async () => {
+    mockApi.getWatchlists.mockResolvedValue([watchlist, second])
+    mockApi.getWatchlistEntries.mockImplementation((id: number) => (id === 1 ? Promise.resolve([makeEntry(null)]) : never()))
+    renderWithSwitcher()
+    await screen.findByText('The Matrix')
+    expect(grid()).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to list 2' }))
+
+    expect(screen.queryByText('The Matrix')).toBeNull()
+    expect(grid()).toBeInTheDocument()
+  })
+
+  it('shows the error, not the previous list’s cards, when another list fails to load', async () => {
+    mockApi.getWatchlists.mockResolvedValue([watchlist, second])
+    mockApi.getWatchlistEntries.mockImplementation((id: number) => (
+      id === 1 ? Promise.resolve([makeEntry(null)]) : Promise.reject(new Error('down'))))
+    renderWithSwitcher()
+    await screen.findByText('The Matrix')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to list 2' }))
+
+    expect(await screen.findByText('Failed to load your library. Please try again.')).toBeInTheDocument()
+    expect(screen.queryByText('The Matrix')).toBeNull()
+    expect(grid()).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('keeps the cards while the lists themselves refresh', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([makeEntry(null)])
+    renderWithSwitcher()
+    await screen.findByText('The Matrix')
+    mockApi.getWatchlists.mockImplementation(never)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    expect(screen.getByText('The Matrix')).toBeInTheDocument()
+    expect(grid()).toBeNull()
   })
 })

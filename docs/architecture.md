@@ -2176,6 +2176,32 @@ which fills the tokens in; otherwise `getComputedStyle` returns no usable color.
 ⚠️ **On a dialog, use `-soft` behind colored text, not `-medium`**, where teal and red drop below 4.5:1.
 The same goes for grey text on `--surface-track`.
 
+## Loading placeholders (#468)
+
+While Home, Library, Discover, details and person pages load, they show grey shapes laid out like the
+content (`components/Placeholders.tsx`). The shapes reuse the content's own classes (`title-card`,
+`title-row`, `episode-row`), so they are its size at every width; `.placeholder-*` only draws them.
+They are `aria-hidden`, and pulse only when reduced motion isn't set.
+
+- **`LoadingStatus` tells screen readers instead**, once per page. It is added empty and filled a
+  moment later, because a live region that arrives with its text is often skipped.
+- **Changing season shows as many rows as that season will** (`shownAtFirst`), so the page keeps its
+  height. The old episodes aren't left in place, where they could be ticked for the wrong season.
+- **Library shows another list's cards only once they load**, never the previous list's under the new
+  name. Reloading the same list keeps its cards.
+- **A changed search keeps the old results** until the new ones arrive.
+
+⚠️ **Keep `loading` true from the first request to the last.** A gap announces loading again, and can
+flash "No season data available". `ShowDetailPage` therefore compares what the episodes were loaded
+for (`episodesFor`) with what is selected, instead of setting a flag in an effect.
+
+⚠️ **Keep the keys on the show page's status and header.** They make the loading and loaded pages share
+those elements; otherwise "← Library" is replaced as the show loads and loses its focus or a tap.
+
+⚠️ **A change to a card, row or header needs the same change in its placeholder.** The number of titles
+and wrapped names can't be known, so some movement remains. jsdom has no layout, so compare positions
+before and after loading in a real browser.
+
 ## Text contrast, tap areas and field labels (#452)
 
 Text and placeholders meet 4.5:1 against their background. The secondary grey is `--text-muted`; the

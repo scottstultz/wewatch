@@ -424,3 +424,29 @@ describe('PersonPage photo size (#464)', () => {
     expect(document.querySelector('.show-detail-poster')).not.toHaveClass('title-detail-poster')
   })
 })
+
+describe('PersonPage while loading (#468)', () => {
+  it('fills in the header, then the grid, under one status', async () => {
+    let resolvePerson!: (p: PersonDetailResponse) => void
+    let resolveEntries!: (e: WatchlistEntryResponse[]) => void
+    mockApi.getPerson.mockReturnValue(new Promise(resolve => { resolvePerson = resolve }))
+    mockApi.getWatchlistEntries.mockReturnValue(new Promise(resolve => { resolveEntries = resolve }))
+    renderPage()
+
+    expect(document.querySelector('.placeholder-header')).toBeInTheDocument()
+    expect(document.querySelector('.placeholder-grid')).toBeInTheDocument()
+    const status = await screen.findByText('Loading…')
+    expect(screen.getByRole('status')).toBe(status)
+
+    resolvePerson(keanu)
+    await screen.findByRole('heading', { name: 'Keanu Reeves' })
+    expect(document.querySelector('.placeholder-header')).toBeNull()
+    expect(document.querySelector('.placeholder-grid')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBe(status)
+
+    resolveEntries([])
+    await screen.findByText('The Matrix')
+    expect(document.querySelector('.placeholder')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+})

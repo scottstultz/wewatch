@@ -1593,3 +1593,122 @@ describe('ShowDetailPage poster size (#464)', () => {
     expect(await screen.findByRole('img', { name: 'Game of Thrones' })).toHaveClass('title-detail-poster')
   })
 })
+
+describe('ShowDetailPage while loading (#468)', () => {
+  const never = () => new Promise<never>(() => {})
+  const makeEpisode = (n: number): EpisodeDetail => ({
+    episodeNumber: n, name: `Episode ${n}`, overview: null, airDate: '2011-04-17', runtimeMinutes: 50, stillUrl: null,
+  } as EpisodeDetail)
+  const season = (n: number, count: number) => ({
+    seasonNumber: n, name: `Season ${n}`, overview: null, posterUrl: null,
+    episodes: Array.from({ length: count }, (_, i) => makeEpisode(i + 1)),
+  })
+  const counts: Record<number, number> = { 1: 3, 2: 5, 3: 20 }
+  const seasonList = Object.entries(counts).map(([n, episodeCount]) => ({
+    seasonNumber: Number(n), name: `Season ${n}`, episodeCount, posterUrl: null, airDate: null,
+  }))
+  const rows = () => document.querySelectorAll('.placeholder-episodes .episode-row')
+
+  beforeEach(() => {
+    mockApi.getSeasons.mockResolvedValue(seasonList)
+    mockApi.getSeasonDetail.mockImplementation((_: number, n: number) => Promise.resolve(season(n, counts[n])))
+  })
+
+  it('shows the page’s shapes with a working way back', () => {
+    mockApi.getWatchlistEntries.mockImplementation(never)
+    renderPage()
+
+    expect(document.querySelector('.placeholder-header')).toBeInTheDocument()
+    expect(rows().length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Back to Library' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Show details' })).toBeInTheDocument()
+  })
+
+  it('keeps one status from the entry to the episodes, with no empty state between', async () => {
+    let entries!: (e: WatchlistEntryResponse[]) => void
+    let seasons!: (s: typeof seasonList) => void
+    let episodes!: (s: ReturnType<typeof season>) => void
+    mockApi.getWatchlistEntries.mockReturnValue(new Promise(resolve => { entries = resolve }))
+    mockApi.getSeasons.mockReturnValue(new Promise(resolve => { seasons = resolve }))
+    mockApi.getSeasonDetail.mockReturnValue(new Promise(resolve => { episodes = resolve }))
+    const seen: string[] = []
+    const observer = new MutationObserver(() => { seen.push(document.body.textContent ?? '') })
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+    renderPage()
+    const status = await screen.findByText('Loading…')
+    const back = screen.getByRole('button', { name: 'Back to Library' })
+    back.focus()
+
+    await act(async () => entries([entry]))
+    expect(back).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Game of Thrones' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBe(status)
+
+    await act(async () => seasons(seasonList))
+    expect(screen.getByRole('combobox', { name: 'Select season' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toBe(status)
+    expect(rows()).toHaveLength(3)
+    expect(document.querySelector('.placeholder.up-next')).toBeInTheDocument()
+
+    await act(async () => episodes(season(1, 3)))
+    expect(episodeRow(1)).toBeInTheDocument()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(document.querySelector('.placeholder')).toBeNull()
+    observer.disconnect()
+    expect(seen.filter(text => /No season data|No episodes found/.test(text))).toEqual([])
+  })
+
+  it.each([
+    [2, 5, false],
+    [3, 6, true],
+  ])('holds the size of season %i while it loads', async (n, count, showAll) => {
+    renderPage()
+    await screen.findByRole('checkbox', { name: /^1\. / })
+    mockApi.getSeasonDetail.mockImplementation(never)
+    const select = screen.getByRole('combobox', { name: 'Select season' })
+    select.focus()
+
+    fireEvent.change(select, { target: { value: String(n) } })
+
+    expect(rows()).toHaveLength(count)
+    expect(document.querySelector('.placeholder-episodes .show-all-episodes-btn') !== null).toBe(showAll)
+    expect(document.querySelector('.bulk-season-actions .placeholder')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(select).toHaveFocus()
+  })
+
+  it('waits for the new answer when coming back to a season before the other loads', async () => {
+    renderPage()
+    await screen.findByRole('checkbox', { name: /^1\. / })
+    mockApi.getSeasonDetail.mockImplementation(never)
+    const select = screen.getByRole('combobox', { name: 'Select season' })
+
+    fireEvent.change(select, { target: { value: '2' } })
+    fireEvent.change(select, { target: { value: '1' } })
+
+    expect(rows()).toHaveLength(3)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('holds the overview’s place until it loads', async () => {
+    mockApi.getTitleDetail.mockImplementation(never)
+    renderPage()
+    await screen.findByRole('checkbox', { name: /^1\. / })
+    expect(document.querySelector('.placeholder-panel')).toBeInTheDocument()
+  })
+
+  it('gives the space back when the overview fails to load', async () => {
+    mockApi.getTitleDetail.mockRejectedValue(new Error('down'))
+    renderPage()
+    await screen.findByRole('checkbox', { name: /^1\. / })
+    expect(document.querySelector('.placeholder')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('shows a grid while "More Like This" loads', async () => {
+    mockApi.getRecommendations.mockImplementation(never)
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'More Like This' }))
+    expect(document.querySelector('.placeholder-grid')).toBeInTheDocument()
+  })
+})

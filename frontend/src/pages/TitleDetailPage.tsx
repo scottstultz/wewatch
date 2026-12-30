@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
+import LoadingStatus from '../components/LoadingStatus'
+import { BoxPlaceholder, FactsPlaceholder, MetaPlaceholder, PanelPlaceholder, PosterGridPlaceholder, TextPlaceholder } from '../components/Placeholders'
 import StatusBadge from '../components/StatusBadge'
 import StatusDialog from '../components/StatusDialog'
 import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
@@ -227,7 +229,7 @@ function TitleDetailPage() {
   // the fetch fires only when it's opened. Gated on `seeded` per #305.
   function renderMoreLikeThis() {
     if (!seeded || recsLoading || recommendations === null) {
-      return <p className="search-status">Loading…</p>
+      return <PosterGridPlaceholder />
     }
     if (recommendations.length === 0) {
       return <p className="search-status">No similar titles to show.</p>
@@ -284,6 +286,7 @@ function TitleDetailPage() {
 
   return (
     <div className="page">
+      <LoadingStatus loading={isLoading || lookupPending || (recsRequested && recommendations === null)} />
       <section className="hero-panel compact-panel">
         <div className="show-detail-header">
           <button
@@ -298,7 +301,7 @@ function TitleDetailPage() {
             {posterUrl ? (
               <img className="show-detail-poster title-detail-poster" src={posterUrl} alt={name} />
             ) : (
-              <div className="show-detail-poster title-detail-poster title-poster-empty" />
+              <div className={`show-detail-poster title-detail-poster title-poster-empty${isLoading ? ' placeholder placeholder-poster' : ''}`} />
             )}
             <div className="show-detail-info">
               {displayType && (
@@ -307,20 +310,29 @@ function TitleDetailPage() {
                 </span>
               )}
               <h1 className="show-detail-title">
-                {name || <span className="visually-hidden">{pageName}</span>}
+                {name || (
+                  <>
+                    <span className="visually-hidden">{pageName}</span>
+                    {isLoading && <TextPlaceholder width="180px" />}
+                  </>
+                )}
               </h1>
 
-              <div className="title-detail-meta">
-                {year && <span>{year}</span>}
-                {runtime && <span>{runtime}</span>}
-                {detail?.status && <span>{detail.status}</span>}
-                {displayType === 'TV' && detail?.seasonCount != null && (
-                  <span>{detail.seasonCount} {detail.seasonCount === 1 ? 'season' : 'seasons'}</span>
-                )}
-                {detail?.voteAverage != null && detail.voteAverage > 0 && (
-                  <span>★ {detail.voteAverage.toFixed(1)}</span>
-                )}
-              </div>
+              {isLoading && !year ? <MetaPlaceholder /> : (
+                <div className="title-detail-meta">
+                  {year && <span>{year}</span>}
+                  {runtime && <span>{runtime}</span>}
+                  {detail?.status && <span>{detail.status}</span>}
+                  {displayType === 'TV' && detail?.seasonCount != null && (
+                    <span>{detail.seasonCount} {detail.seasonCount === 1 ? 'season' : 'seasons'}</span>
+                  )}
+                  {detail?.voteAverage != null && detail.voteAverage > 0 && (
+                    <span>★ {detail.voteAverage.toFixed(1)}</span>
+                  )}
+                </div>
+              )}
+
+              {isLoading && <FactsPlaceholder />}
 
               {detail && detail.genres.length > 0 && (
                 <div className="title-detail-genres">
@@ -344,8 +356,8 @@ function TitleDetailPage() {
             {detail && <ThumbsRating rating={myRating} onRate={handleRate} />}
 
               {lookupPending ? (
-                <div className="discover-action-row" role="status" aria-label="Checking watchlist">
-                  <span className="title-detail-status-placeholder" />
+                <div className="discover-action-row">
+                  <BoxPlaceholder className="title-detail-status-placeholder" />
                 </div>
               ) : entry ? (
                 !canEdit ? (
@@ -407,7 +419,7 @@ function TitleDetailPage() {
         </div>
       </section>
 
-      {isLoading && <p className="search-status">Loading details…</p>}
+      {isLoading && <PanelPlaceholder />}
 
       {detail && (
         <OverviewCastPanel

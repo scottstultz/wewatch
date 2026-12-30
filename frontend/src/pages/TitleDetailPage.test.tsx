@@ -294,7 +294,7 @@ describe('TitleDetailPage watchlist lookup placeholder (#441)', () => {
   const secondList: WatchlistResponse = { ...watchlist, id: 2, name: 'Family', type: 'SHARED', isDefault: false }
 
   const never = () => new Promise<never>(() => {})
-  const placeholder = () => screen.queryByRole('status', { name: 'Checking watchlist' })
+  const placeholder = () => document.querySelector<HTMLElement>('.title-detail-status-placeholder')
   const addButton = () => screen.queryByRole('button', { name: 'Want to Watch' })
 
   function expectOnlyPlaceholder() {
@@ -569,5 +569,55 @@ describe('TitleDetailPage poster size (#464)', () => {
 
     await screen.findByText('2h 16m')
     expect(document.querySelector('.show-detail-poster')).toHaveClass('title-detail-poster')
+  })
+})
+
+describe('TitleDetailPage while loading (#468)', () => {
+  const never = () => new Promise<never>(() => {})
+
+  it('holds the place of the name, poster and overview, and says so once', async () => {
+    mockApi.getTitleDetail.mockImplementation(never)
+    mockApi.getWatchlistEntries.mockImplementation(never)
+    const { container } = renderPage()
+
+    expect(container.querySelector('.show-detail-poster.placeholder-poster')).toBeInTheDocument()
+    expect(container.querySelector('h1 .placeholder')).toBeInTheDocument()
+    expect(container.querySelector('.placeholder-panel')).toBeInTheDocument()
+    expect(await screen.findByText('Loading…')).toBe(screen.getByRole('status'))
+    expect(screen.getByRole('heading', { level: 1, name: 'Title details' })).toBeInTheDocument()
+  })
+
+  it('shows what came with the link instead of a placeholder', () => {
+    mockApi.getTitleDetail.mockImplementation(never)
+    const title = { ...makeRec('603', 'The Matrix'), posterUrl: 'https://img/matrix.jpg' }
+    const { container } = render(
+      <MemoryRouter initialEntries={[{ pathname: '/title/movie/tmdb/603', state: { title } }]}>
+        <WatchlistProvider>
+          <Routes><Route path="/title/:type/:source/:externalId" element={<TitleDetailPage />} /></Routes>
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('heading', { level: 1, name: 'The Matrix' })).toBeInTheDocument()
+    expect(container.querySelector('img.show-detail-poster')).toBeInTheDocument()
+    expect(container.querySelector('.placeholder-poster')).toBeNull()
+    expect(container.querySelector('h1 .placeholder')).toBeNull()
+    expect(container.querySelector('.placeholder-panel')).toBeInTheDocument()
+  })
+
+  it('leaves none behind once loaded, even without a poster', async () => {
+    const { container } = renderPage()
+    await waitFor(() => expect(container.querySelector('.placeholder')).toBeNull())
+    expect(container.querySelector('.placeholder-poster')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('shows a grid while "More Like This" loads', async () => {
+    mockApi.getRecommendations.mockImplementation(never)
+    const { container } = renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'More Like This' }))
+
+    expect(container.querySelector('.placeholder-grid')).toBeInTheDocument()
+    expect(await screen.findByText('Loading…')).toBe(screen.getByRole('status'))
   })
 })

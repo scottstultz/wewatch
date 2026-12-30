@@ -4,6 +4,11 @@
 const FULL_SEASON_MAX = 8
 const WINDOW_SIZE = 6
 
+/** How many episodes of a season show before "Show all" is tapped. */
+export function shownAtFirst(total: number): number {
+  return total <= FULL_SEASON_MAX ? total : WINDOW_SIZE
+}
+
 /** Index of the episode after the furthest watched one, as the server picks the next episode. */
 function nextIndex(watched: boolean[]): number {
   return watched.lastIndexOf(true) + 1
