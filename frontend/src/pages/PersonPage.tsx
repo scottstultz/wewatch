@@ -66,9 +66,11 @@ function PersonPage() {
   // Popularity is the order the mapper delivers, and stays the default — it
   // leads with the work a person is known for (#402).
   const [order, setOrder] = useState<CreditOrder>('popularity')
-  // The tiles stay hidden until the watchlist has been reconciled once, so an
-  // add can never be clobbered by a reconcile that was still in flight.
-  const [seeded, setSeeded] = useState(false)
+  // The tiles stay hidden until the selected list has been reconciled, so an add can
+  // never be clobbered by a reconcile that was still in flight, and a list switch never
+  // shows them before the new list's statuses (#473). undefined = none yet; null = no list.
+  const [seededFor, setSeededFor] = useState<number | null | undefined>(undefined)
+  const seeded = seededFor === selectedWatchlistId
   const {
     cardStatus,
     setCardStatus,
@@ -115,7 +117,7 @@ function PersonPage() {
   useEffect(() => {
     if (!person || watchlistsLoading) return
     if (!selectedWatchlistId) {
-      setSeeded(true)
+      setSeededFor(null)
       return
     }
     let cancelled = false
@@ -147,7 +149,7 @@ function PersonPage() {
       })
       .catch(() => { /* statuses stay unknown — the tiles still add */ })
       .finally(() => {
-        if (!cancelled) setSeeded(true)
+        if (!cancelled) setSeededFor(selectedWatchlistId)
       })
 
     return () => { cancelled = true }

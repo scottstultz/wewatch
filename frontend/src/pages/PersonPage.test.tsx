@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import PersonPage from './PersonPage'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
@@ -448,5 +448,28 @@ describe('PersonPage while loading (#468)', () => {
     await screen.findByText('The Matrix')
     expect(document.querySelector('.placeholder')).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('PersonPage switching lists (#473)', () => {
+  it('holds the credits until the new list\'s entries load', async () => {
+    let resolveFamily: (entries: WatchlistEntryResponse[]) => void = () => {}
+    const entry = (id: number, credit: TitleSearchResponse, status: string) =>
+      ({ id, externalId: credit.externalId, externalSource: 'tmdb', status }) as WatchlistEntryResponse
+    mockApi.getWatchlists.mockResolvedValue([watchlist, { ...watchlist, id: 2, name: 'Family', isDefault: false }])
+    mockApi.getWatchlistEntries.mockImplementation((id: number) => id === 1
+      ? Promise.resolve([entry(70, matrix, 'WATCHED')])
+      : new Promise(resolve => { resolveFamily = resolve }))
+    await renderLoaded()
+    expect(screen.getByRole('button', { name: /^Status: Watched/ })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Adding to:' }), { target: { value: '2' } })
+    expect(screen.queryByText('The Matrix')).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Adding to:' })).toBeInTheDocument()
+
+    await act(async () => { resolveFamily([entry(80, constantine, 'WATCHING')]) })
+    expect(screen.getByRole('button', { name: /^Status: Watching/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Status: Watched/ })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Add to watchlist' })).toHaveLength(2)
   })
 })

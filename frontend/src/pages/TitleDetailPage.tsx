@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
@@ -54,6 +54,13 @@ function TitleDetailPage() {
   const lookupKey = `${selectedWatchlistId}/${source}/${externalId}`
   // With no list selected the lookup never runs, so it must not count as pending.
   const lookupPending = watchlistsLoading || (selectedWatchlistId !== null && loadedFor !== lookupKey)
+  // For answers that arrive after a switch of list or title: they must not touch the new
+  // one's entry, whose next change would then send the wrong id (#473)
+  const shownKeyRef = useRef(lookupKey)
+  useEffect(() => {
+    shownKeyRef.current = lookupKey
+    setAddState('idle')
+  }, [lookupKey])
   const [picking, setPicking] = useState(false)
   // Thumbs rating (#273): titleId is null until a titles row exists — the
   // first rate resolves one on demand
@@ -64,9 +71,6 @@ function TitleDetailPage() {
   const [recommendations, setRecommendations] = useState<TitleSearchResponse[] | null>(null)
   const [recsRequested, setRecsRequested] = useState(false)
   const [recsLoading, setRecsLoading] = useState(false)
-  // The recommendation tiles stay hidden until the watchlist has reconciled once,
-  // so an optimistic add can't be clobbered by an in-flight reconcile (#305).
-  const [seeded, setSeeded] = useState(false)
   const {
     cardStatus,
     setCardStatus,
@@ -125,11 +129,11 @@ function TitleDetailPage() {
   // Look up whether this title is already on the selected watchlist, and seed the
   // "More Like This" grid's add/status map from the *same* fetch (#358) — one call
   // drives both the single-title button and the recommendation tiles. The tiles
-  // stay gated on `seeded` until this reconcile lands once (#305).
+  // wait on `lookupPending`, so an add can't be overwritten by a lookup still running
+  // (#305) and a list switch never shows them before the new list's statuses (#473).
   useEffect(() => {
     if (!source || !externalId || watchlistsLoading) return
-    // No list chosen yet: nothing to reconcile, but still paint tiles as "+".
-    if (!selectedWatchlistId) { setSeeded(true); return }
+    if (!selectedWatchlistId) return
     let cancelled = false
     setEntry(null)
     // Not redundant with the key: leaving and returning mid-lookup (open a "More
@@ -161,7 +165,7 @@ function TitleDetailPage() {
         })
       })
       .catch(() => { /* treat as not added */ })
-      .finally(() => { if (!cancelled) { setLoadedFor(lookupKey); setSeeded(true) } })
+      .finally(() => { if (!cancelled) setLoadedFor(lookupKey) })
 
     return () => { cancelled = true }
   }, [api, selectedWatchlistId, source, externalId, lookupKey, watchlistsLoading, setCardStatus, setEntryIds])
@@ -189,10 +193,11 @@ function TitleDetailPage() {
     try {
       const titleId = await api.findOrCreateTitle(detail)
       const created = await api.addToWatchlist(selectedWatchlistId, titleId, status)
+      if (shownKeyRef.current !== lookupKey) return
       setEntry({ id: created.id, status: created.status })
       setAddState('idle')
     } catch {
-      setAddState('error')
+      if (shownKeyRef.current === lookupKey) setAddState('error')
     }
   }
 
@@ -221,14 +226,14 @@ function TitleDetailPage() {
     try {
       await api.updateWatchlistEntry(selectedWatchlistId, entry.id, newStatus)
     } catch {
-      setEntry(previous)
+      if (shownKeyRef.current === lookupKey) setEntry(previous)
     }
   }
 
   // The tab body is always passed to the panel so the tab is present (lazy) —
-  // the fetch fires only when it's opened. Gated on `seeded` per #305.
+  // the fetch fires only when it's opened. Gated on `lookupPending` per #305.
   function renderMoreLikeThis() {
-    if (!seeded || recsLoading || recommendations === null) {
+    if (lookupPending || recsLoading || recommendations === null) {
       return <PosterGridPlaceholder />
     }
     if (recommendations.length === 0) {

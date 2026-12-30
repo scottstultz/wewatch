@@ -1,8 +1,9 @@
+import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import DiscoverPage from './DiscoverPage'
-import { WatchlistProvider } from '../contexts/WatchlistContext'
+import { useWatchlists, WatchlistProvider } from '../contexts/WatchlistContext'
 import type { ApiClient } from '../services/api'
 import type { MemberRole, GenreCatalog, SuggestionShelf, TitleSearchResponse, WatchlistMemberResponse, WatchlistResponse } from '../types/api'
 
@@ -802,5 +803,140 @@ describe('DiscoverPage while loading (#468)', () => {
     expect(await screen.findByText('Search failed. Please try again.')).toBeInTheDocument()
     expect(grid()).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('DiscoverPage switching lists (#473)', () => {
+  const familyList: WatchlistResponse = { ...watchlist, id: 2, name: 'Family', isDefault: false }
+  const entry = (id: number, title: TitleSearchResponse, status: string) =>
+    ({ id, externalId: title.externalId, externalSource: 'tmdb', type: title.type, status })
+
+  function renderAt(path: string) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <WatchlistProvider>
+          <DiscoverPage />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+  }
+  const switchTo = (id: number) =>
+    fireEvent.change(screen.getByRole('combobox', { name: 'Adding to:' }), { target: { value: String(id) } })
+  const card = (name: string) => within(screen.getByRole('link', { name }).closest('article')!)
+
+  beforeEach(() => {
+    mockApi.getWatchlists.mockResolvedValue([watchlist, familyList])
+    mockApi.findOrCreateTitle.mockResolvedValue(42)
+    mockApi.addToWatchlist.mockResolvedValue({ id: 90, status: 'WANT_TO_WATCH' })
+  })
+
+  it.each([
+    ['shelves', '/'],
+    ['genre results', '/?genres=35&medium=MOVIE'],
+  ])('shows only the new list\'s statuses in %s', async (_name, path) => {
+    mockApi.browseByGenre.mockResolvedValue([severance, dark])
+    mockApi.getWatchlistEntries.mockImplementation(async (id: number) => (id === 2 ? [entry(80, dark, 'WATCHING')] : []))
+    renderAt(path)
+    await screen.findByText('Severance')
+    fireEvent.click(card('Severance').getByRole('button', { name: 'Add to watchlist' }))
+    await card('Severance').findByRole('button', { name: /^Status: Want to Watch/ })
+
+    switchTo(2)
+    await screen.findByRole('button', { name: /^Status: Watching/ })
+    expect(card('Dark').getByRole('button', { name: /^Status: Watching/ })).toBeInTheDocument()
+
+    fireEvent.click(card('Severance').getByRole('button', { name: 'Add to watchlist' }))
+    await card('Severance').findByRole('button', { name: /^Status: Want to Watch/ })
+    expect(mockApi.addToWatchlist).toHaveBeenLastCalledWith(2, 42, 'WANT_TO_WATCH')
+  })
+
+  it.each(['resolves', 'rejects'] as const)('ignores a "Load more" that %s after a switch', async how => {
+    let settle: () => void = () => {}
+    mockApi.browseByGenre.mockImplementation((list: number, _type: string, _ids: number[], page: number) => {
+      const titles = [makeTitle(`${list}-${page}`, `List ${list} page ${page}`, { type: 'MOVIE' })]
+      if (list === 2 || page === 1) return Promise.resolve(titles)
+      return new Promise((resolve, reject) => {
+        settle = how === 'resolves' ? () => resolve(titles) : () => reject(new Error('network down'))
+      })
+    })
+    renderAt('/?genres=35&medium=MOVIE')
+    await screen.findByText('List 1 page 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+
+    switchTo(2)
+    await screen.findByText('List 2 page 1')
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled()
+    await act(async () => { settle() })
+    expect(screen.queryByText('List 1 page 2')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Couldn’t load more/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText('List 2 page 2')).toBeInTheDocument()
+  })
+
+  // Runs in the same commit as the new selection, before the page's effects react to it
+  function SwitchProbe({ onSwitch }: { onSwitch: () => void }) {
+    const { selectedWatchlistId } = useWatchlists()
+    useLayoutEffect(() => { onSwitch() }, [onSwitch, selectedWatchlistId])
+    return null
+  }
+
+  it.each([
+    ['shelves', '/'],
+    ['genre results', '/?genres=35&medium=MOVIE'],
+    ['search results', '/?q=se'],
+  ])('takes %s away at once, not one frame after the switch', async (_name, path) => {
+    mockApi.browseByGenre.mockResolvedValue([severance])
+    mockApi.searchTitles.mockResolvedValue({ titles: [severance], people: [] })
+    const cardShownAtSwitch: boolean[] = []
+    const onSwitch = () => { cardShownAtSwitch.push(screen.queryByText('Severance') !== null) }
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <WatchlistProvider>
+          <DiscoverPage />
+          <SwitchProbe onSwitch={onSwitch} />
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText('Severance')
+    cardShownAtSwitch.length = 0
+    switchTo(2)
+
+    expect(cardShownAtSwitch).toEqual([false])
+    expect(await screen.findByText('Severance')).toBeInTheDocument()
+  })
+
+  it('holds search results until the new list\'s entries load', async () => {
+    mockApi.searchTitles.mockResolvedValue({ titles: [severance, dark], people: [] })
+    let resolveFamily: (entries: unknown[]) => void = () => {}
+    mockApi.getWatchlistEntries.mockImplementation((id: number) => id === 1
+      ? Promise.resolve([entry(70, severance, 'WATCHED')])
+      : new Promise(resolve => { resolveFamily = resolve }))
+    renderAt('/?q=se')
+    await screen.findByText('Severance')
+
+    switchTo(2)
+    expect(screen.queryByText('Severance')).not.toBeInTheDocument()
+    await waitFor(() => expect(mockApi.getWatchlistEntries).toHaveBeenLastCalledWith(2))
+    await act(async () => { resolveFamily([entry(80, dark, 'WATCHING')]) })
+
+    expect(card('Dark').getByRole('button', { name: /^Status: Watching/ })).toBeInTheDocument()
+    expect(card('Severance').getByRole('button', { name: 'Add to watchlist' })).toBeInTheDocument()
+  })
+
+  it('ignores a search that finishes for the previous list', async () => {
+    const held: Record<number, (entries: unknown[]) => void> = {}
+    mockApi.searchTitles.mockResolvedValue({ titles: [severance], people: [] })
+    mockApi.getWatchlistEntries.mockImplementation((id: number) => new Promise(resolve => { held[id] = resolve }))
+    renderAt('/?q=se')
+    await waitFor(() => expect(held[1]).toBeDefined())
+
+    switchTo(2)
+    await act(async () => { held[1]([]) })
+    expect(screen.queryByText('Severance')).not.toBeInTheDocument()
+
+    await waitFor(() => expect(held[2]).toBeDefined())
+    await act(async () => { held[2]([entry(80, severance, 'WATCHING')]) })
+    expect(card('Severance').getByRole('button', { name: /^Status: Watching/ })).toBeInTheDocument()
   })
 })

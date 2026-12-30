@@ -2140,6 +2140,21 @@ and `statusDialog`; each page renders them with `UndoSnackbar` and `StatusDialog
 it is hidden there. `TitleDetailPage` calls `dismissAdded()` when its title changes, since that page
 keeps its own status, which Change wouldn't update.
 
+## Card statuses belong to one list (#473)
+
+`useTitleCardActions` keeps card statuses and entry ids per list. Its setters and handlers belong to the
+list selected when they were created, so an add, a revert or an entries request that finishes after a
+switch updates its own list, never the one on screen. Within one list, pages still merge entries in, which
+protects an add in progress (#305).
+
+⚠️ **Hold cards back until the selected list's entries have loaded**, not just the first list's. A list not
+loaded yet has no statuses, so its cards would offer "Add" for titles already on it, which the backend
+rejects as duplicates. Compare the list on screen with the selected one while rendering (`lookupPending`,
+`seededFor`, Discover's `shownListId`): clearing in an effect alone shows a false "Add" for one frame.
+
+⚠️ **State a page keeps outside the hook needs its own check** when a request finishes: `TitleDetailPage`
+for its own status (`shownKeyRef`), and Discover for "Load more" (`browseRunRef`).
+
 ## Title cards open from links (#451)
 
 Every title on Discover, Library, Home, person pages and "More Like This" opens from a `<Link>` on

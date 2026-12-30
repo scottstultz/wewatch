@@ -178,6 +178,10 @@ function DiscoverPage() {
     added,
     statusDialog,
   } = useTitleCardActions(api, selectedWatchlistId)
+  // Which list the titles on screen are for. They are cleared by effects, one frame after a
+  // switch, and until then would offer "Add" for titles already on the new list (#473).
+  const [shownListId, setShownListId] = useState(selectedWatchlistId)
+  const switchingList = shownListId !== selectedWatchlistId
   const [suggestions, setSuggestions] = useState<SuggestionShelf[]>([])
   // True until suggestions have loaded, also while another mode is showing, so the
   // placeholders are there from the first render (#468)
@@ -196,6 +200,9 @@ function DiscoverPage() {
   const [browsePage, setBrowsePage] = useState(1)
   const [browseLoading, setBrowseLoading] = useState(false)
   const [browseAppending, setBrowseAppending] = useState(false)
+  // Changes with the list, medium or genres, so a "Load more" can tell that the grid it
+  // was for has been replaced (#473)
+  const browseRunRef = useRef(0)
   const [browseError, setBrowseError] = useState<string | null>(null)
   // #305 reconcile-before-paint: tiles stay unmounted until the cardStatus/entryIds
   // seed has landed once, or an optimistic add can be reverted to "+" by a
@@ -329,9 +336,9 @@ function DiscoverPage() {
   const canLoad = watchlistsLoading || selectedWatchlistId !== null
   // From the first letter, so the page isn't blank until the search starts. After that the
   // previous results stay until new ones arrive.
-  const searchPending = canLoad && hasQuery && (isLoading || (!searched && !error))
-  const browsePending = canLoad && !hasQuery && (genresPending || (browseMode && !browseSeeded && !browseError))
-  const suggestionsPending = canLoad && suggestionsLoading
+  const searchPending = canLoad && hasQuery && (switchingList || isLoading || (!searched && !error))
+  const browsePending = canLoad && !hasQuery && (genresPending || (browseMode && (switchingList || (!browseSeeded && !browseError))))
+  const suggestionsPending = canLoad && (switchingList || suggestionsLoading)
     && !hasQuery && !browseMode && !crossMediumOnly && !genresPending
   const loadingLabel = searchPending
     ? 'Searching…'
@@ -366,9 +373,20 @@ function DiscoverPage() {
     })
   }, [setCardStatus, setEntryIds])
 
+  // Results stay up while a changed search loads, but not while another list does: they
+  // would offer "Add" for titles that are already on it (#473)
+  useEffect(() => {
+    setResults([])
+    setPeople([])
+    setSearched(false)
+    setError(null)
+    setShownListId(selectedWatchlistId)
+  }, [selectedWatchlistId])
+
   // Search effect
   useEffect(() => {
     if (!query.trim()) {
+      setIsLoading(false)
       setResults([])
       setPeople([])
       setSearched(false)
@@ -384,6 +402,7 @@ function DiscoverPage() {
     // array (a fresh array every render would re-fire this forever).
     const scoped = genresParam.length > 0
 
+    let cancelled = false
     const timer = setTimeout(async () => {
       if (!selectedWatchlistId) return
       setIsLoading(true)
@@ -393,6 +412,7 @@ function DiscoverPage() {
           scoped ? api.searchTitles(query, medium) : api.searchTitles(query),
           api.getWatchlistEntries(selectedWatchlistId),
         ])
+        if (cancelled) return
         const entryByKey = new Map(
           watchlist.map(e => [`${e.externalSource}-${e.externalId}`, e])
         )
@@ -423,13 +443,17 @@ function DiscoverPage() {
           return next
         })
       } catch {
-        setError('Search failed. Please try again.')
+        if (!cancelled) setError('Search failed. Please try again.')
       } finally {
-        setIsLoading(false)
+        // A newer search is on its way otherwise, so it is still loading
+        if (!cancelled) setIsLoading(false)
       }
     }, 300)
 
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
     // genresParam (a string) rather than activeGenreIds (a fresh array every render)
     // — same reasoning as the browse effect below.
   }, [query, api, selectedWatchlistId, setCardStatus, setEntryIds, genresPending, genresParam, medium])
@@ -493,6 +517,8 @@ function DiscoverPage() {
   // Keyed on the selection as a string rather than the id array, whose identity
   // changes every render and would re-fire this forever.
   useEffect(() => {
+    browseRunRef.current += 1
+    setBrowseAppending(false)
     if (!browseMode || !selectedWatchlistId) {
       setBrowseResults([])
       setBrowseSeeded(false)
@@ -562,6 +588,7 @@ function DiscoverPage() {
   async function handleLoadMore() {
     if (!selectedWatchlistId || browseAppending || browsePage >= MAX_BROWSE_PAGE) return
     const nextPage = browsePage + 1
+    const run = browseRunRef.current
     setBrowseAppending(true)
     setBrowseError(null)
     try {
@@ -569,6 +596,7 @@ function DiscoverPage() {
         api.browseByGenre(selectedWatchlistId, medium, activeGenreIds, nextPage),
         api.getWatchlistEntries(selectedWatchlistId),
       ])
+      if (browseRunRef.current !== run) return
       seedCardState(titles, watchlistEntries)
       // Deduped on append: pages shouldn't overlap, but a repeated key would break
       // React's reconciliation, which is a worse failure than a missing tile
@@ -579,9 +607,9 @@ function DiscoverPage() {
       setBrowsePage(nextPage)
       if (titles.length === 0) setBrowseExhausted(true)
     } catch {
-      setBrowseError('Couldn’t load more titles. Please try again.')
+      if (browseRunRef.current === run) setBrowseError('Couldn’t load more titles. Please try again.')
     } finally {
-      setBrowseAppending(false)
+      if (browseRunRef.current === run) setBrowseAppending(false)
     }
   }
 
@@ -717,7 +745,7 @@ function DiscoverPage() {
                 <button className="link-button" onClick={clearGenres}>Search everything</button>
               </p>
             )}
-            {searchPending && people.length === 0 && visibleResults.length === 0 && <PosterGridPlaceholder />}
+            {searchPending && (switchingList || (people.length === 0 && visibleResults.length === 0)) && <PosterGridPlaceholder />}
             {error && <p className="search-status search-status-error">{error}</p>}
             {!searchPending && searched && results.length === 0 && people.length === 0
               && activeGenreIds.length === 0 && (
@@ -732,7 +760,7 @@ function DiscoverPage() {
                 No {mediumNoun} results for &ldquo;{query}&rdquo; in {activeGenreLabel}.
               </p>
             )}
-            {people.length > 0 && (
+            {!switchingList && people.length > 0 && (
               <section className="people-row" aria-label="People">
                 <h2 className="people-row-heading">People</h2>
                 <div className="people-row-tiles">
@@ -753,7 +781,7 @@ function DiscoverPage() {
                 </div>
               </section>
             )}
-            {visibleResults.length > 0 && (
+            {!switchingList && visibleResults.length > 0 && (
               <div className="title-grid">
                 {visibleResults.map(title => (
                   <TitleCard
@@ -794,7 +822,7 @@ function DiscoverPage() {
         )}
 
         {/* Genre browse (#384): the taste-ranked feed for the selected genres */}
-        {browseMode && (
+        {browseMode && !switchingList && (
           <>
             {browseError && <p className="search-status search-status-error">{browseError}</p>}
             {!browseLoading && browseSeeded && browseResults.length === 0 && (
@@ -851,7 +879,7 @@ function DiscoverPage() {
         {!query.trim() && !browseMode && !crossMediumOnly && !genresPending && (
           <>
             {suggestionsPending && [0, 1, 2].map(i => <ShelfPlaceholder key={i} />)}
-            {!suggestionsLoading && (() => {
+            {!switchingList && !suggestionsLoading && (() => {
               const sorted = [...suggestions].sort(
                 (a, b) => (SHELF_KIND_ORDER[a.kind] ?? 6) - (SHELF_KIND_ORDER[b.kind] ?? 6)
               )
