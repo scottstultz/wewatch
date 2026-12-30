@@ -13,6 +13,7 @@ import type { GenreCatalog, MemberRole, TitleRating, WatchlistEntryResponse, Wat
 const mockApi = {
   getWatchlists: vi.fn(),
   getWatchlistEntries: vi.fn(),
+  createWatchlist: vi.fn(),
   rateTitle: vi.fn(),
   clearTitleRating: vi.fn(),
   removeFromWatchlist: vi.fn(),
@@ -789,12 +790,115 @@ describe('LibraryPage dialogs return focus (#453)', () => {
 
   it('returns focus to Manage', async () => {
     await renderLibrary(makeEntry(null))
-    const manage = screen.getByRole('button', { name: 'Manage' })
+    const manage = screen.getByRole('button', { name: 'Manage list' })
     fireEvent.click(manage)
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
     expect(manage).toHaveFocus()
+  })
+})
+
+describe('LibraryPage compact header (#460)', () => {
+  const other: WatchlistResponse = { ...watchlist, id: 2, name: 'Other List', isDefault: false }
+  const switcher = (name: string) =>
+    within(screen.getByRole('heading', { level: 2 })).getByRole('button', { name })
+  const tabs = () => within(screen.getByRole('group', { name: 'Status' }))
+
+  it('shows the list name once, as the heading that opens the switcher', async () => {
+    await renderLibrary(makeEntry(null))
+
+    expect(screen.getAllByText('My List')).toHaveLength(1)
+    expect(switcher('My List')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('switches lists from the heading', async () => {
+    mockApi.getWatchlists.mockResolvedValue([watchlist, other])
+    await renderLibrary(makeEntry(null))
+
+    fireEvent.click(switcher('My List'))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Other List' })) })
+
+    expect(switcher('Other List')).toBeInTheDocument()
+    expect(mockApi.getWatchlistEntries).toHaveBeenLastCalledWith(2)
+  })
+
+  it('creates a list, keeping the switcher in place while the lists refresh', async () => {
+    await renderLibrary(makeEntry(null))
+    let finishRefresh: (lists: WatchlistResponse[]) => void = () => {}
+    mockApi.getWatchlists.mockReturnValue(new Promise(resolve => { finishRefresh = resolve }))
+    mockApi.createWatchlist.mockResolvedValue(other)
+
+    fireEvent.click(switcher('My List'))
+    fireEvent.click(screen.getByRole('button', { name: '+ New list' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'New list name' }), { target: { value: 'Other List' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create' })) })
+
+    expect(switcher('My List')).toBeInTheDocument()
+
+    await act(async () => finishRefresh([watchlist, other]))
+
+    expect(mockApi.createWatchlist).toHaveBeenCalledExactlyOnceWith('Other List')
+    expect(switcher('Other List')).toBeInTheDocument()
+  })
+
+  it('keeps a plain heading when there are no lists', async () => {
+    mockApi.getWatchlists.mockResolvedValue([])
+    render(<MemoryRouter><WatchlistProvider><LibraryPage /></WatchlistProvider></MemoryRouter>)
+    await act(async () => {})
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Your watchlist' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Manage list' })).not.toBeInTheDocument()
+  })
+
+  it('opens list management from an icon', async () => {
+    await renderLibrary(makeEntry(null))
+    const manage = screen.getByRole('button', { name: 'Manage list' })
+    expect(manage).toHaveTextContent('')
+    expect(manage.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+
+    fireEvent.click(manage)
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('marks only the selected tab as pressed', async () => {
+    await renderLibrary(makeEntry(null))
+    const pressed = () => tabs().getAllByRole('button', { pressed: true }).map(b => b.textContent)
+    expect(tabs().getAllByRole('button')).toHaveLength(4)
+    expect(pressed()).toEqual(['Watching'])
+
+    fireEvent.click(tabs().getByRole('button', { name: 'All' }))
+
+    expect(pressed()).toEqual(['All'])
+  })
+
+  // jsdom has no layout, so give the row and its tabs sizes: 100px tabs in a 200px row.
+  describe('with tabs wider than the row', () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const row = this.closest('[aria-label="Status"]')
+        if (!row) return new DOMRect()
+        if (this === row) return new DOMRect(20, 0, 200, 44)
+        const index = [...row.children].indexOf(this)
+        return new DOMRect(20 + index * 100 - row.scrollLeft, 0, 100, 34)
+      })
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    it('centers the selected tab on load', async () => {
+      await renderLibrary(makeEntry(null)) // Watching, the third tab
+
+      expect(screen.getByRole('group', { name: 'Status' }).scrollLeft).toBe(150)
+    })
+
+    it('centers a newly selected tab', async () => {
+      await renderLibrary(makeEntry(null))
+
+      fireEvent.click(tabs().getByRole('button', { name: 'Want to Watch' }))
+
+      expect(screen.getByRole('group', { name: 'Status' }).scrollLeft).toBe(50)
+    })
   })
 })

@@ -33,6 +33,7 @@
     "src/docker-compose.test.ts",
     "src/tsconfig.test.ts",
     "src/text-colors.test.ts",
-    "src/tap-targets.test.ts"
+    "src/tap-targets.test.ts",
+    "src/library-header.test.ts"
   ]
 }

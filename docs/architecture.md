@@ -2004,6 +2004,25 @@ cached**, so neither can be suggested.
 ⚠️ **The picked poster's height depends on the dialog's other rows** (`.tonight-pick`). Adding a row
 can push the title and "Open" out of view on a short phone, which only a real browser shows.
 
+## Compact Library header (#460)
+
+On a phone the header is three rows, so cards start about 313px down at 390px wide: the list name
+with a manage icon, the status tabs, then search and Genres. The list name is both the page heading
+and the list switcher (`WatchlistDropdown`), and is cut off with "…" rather than wrapping.
+
+- **The switcher isn't hidden while lists refresh**, or it would disappear briefly after a list is
+  created or renamed.
+- **The tabs scroll sideways below 1024px and wrap above it**, where a mouse can't easily scroll a
+  row with no scrollbar. This is the Library-only `.library-status-tabs`; other pages share
+  `.library-tabs`.
+- **The selected tab is centered by setting the row's own `scrollLeft`**, since `scrollIntoView`
+  could move the page too.
+
+⚠️ **A scrolling row clips the tabs' 44px tap areas (#452).** Its vertical padding makes room for
+them, and a matching negative margin gives the space back.
+
+jsdom has no layout, so check the card position, tabs and tap areas in a real browser.
+
 ## Title cards open from links (#451)
 
 Every title on Discover, Library, Home, person pages and "More Like This" opens from a `<Link>` on

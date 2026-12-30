@@ -1063,6 +1063,29 @@ a {
   color: #93c5fd;
 }
 
+/* Library's status tabs: one line that scrolls sideways (#460). A scrolling row clips what
+   sticks out of it, so the padding keeps the tabs' 44px tap areas (#452) and focus rings;
+   the negative margin gives the space back. */
+.library-status-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 6px 4px;
+  margin: -6px -4px;
+  scrollbar-width: none;
+}
+
+.library-status-tabs .library-tab {
+  flex: none;
+}
+
+/* The header column is narrow again just above this width, and a mouse can't easily scroll
+   a row with no scrollbar */
+@media (min-width: 1024px) {
+  .library-status-tabs {
+    flex-wrap: wrap;
+  }
+}
+
 .library-empty {
   color: #94a3b8;
   font-size: 0.9375rem;
@@ -1858,26 +1881,47 @@ div.people-row-photo {
 
 /* ── Watchlist dropdown ─────────────────────────────────────── */
 
+.library-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* A grid item: without this a long list name makes the panel wider than the screen */
+  min-width: 0;
+}
+
 .watchlist-dropdown {
   position: relative;
-  display: inline-block;
-  margin-bottom: 8px;
+  min-width: 0;
 }
 
+/* Sits in the page heading (#460), so it takes the heading's type */
 .watchlist-dropdown-trigger {
-  padding: 5px 14px;
-  border: 1px solid rgba(125, 211, 252, 0.5);
-  border-radius: 16px;
-  background: rgba(125, 211, 252, 0.12);
-  color: #7dd3fc;
-  font-size: 0.8125rem;
-  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: background 0.15s;
 }
 
-.watchlist-dropdown-trigger:hover {
-  background: rgba(125, 211, 252, 0.2);
+.watchlist-dropdown-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* The heading's tight line height would cut off descenders */
+  line-height: 1.25;
+}
+
+.watchlist-dropdown-caret {
+  flex: none;
+  color: #7dd3fc;
+  font-size: 1rem;
 }
 
 .watchlist-dropdown-menu {
@@ -2018,16 +2062,19 @@ div.people-row-photo {
 /* ── Manage button ──────────────────────────────────────────── */
 
 .watchlist-manage-btn {
-  padding: 5px 14px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 8px;
   background: transparent;
   color: #94a3b8;
-  font-size: 0.8125rem;
-  font-weight: 500;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
-  margin-bottom: 8px;
 }
 
 .watchlist-manage-btn:hover {

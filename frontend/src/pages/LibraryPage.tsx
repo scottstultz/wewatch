@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ProviderBadgeHint, ProviderSetupPointer } from '../components/ProviderBadgeNotice'
 import { useApi, useAuth } from '../contexts/AuthContext'
@@ -39,6 +39,27 @@ function episodeProgressLabel(ep: import('../types/api').EpisodeProgressSummary)
   return 'Episodes'
 }
 
+function ManageIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="7" />
+      <path d="M12 5V2M12 22v-3M5 12H2M22 12h-3M7.05 7.05 4.93 4.93M19.07 19.07l-2.12-2.12M7.05 16.95l-2.12 2.12M19.07 4.93l-2.12 2.12" />
+    </svg>
+  )
+}
+
 function LibraryPage() {
   const { user } = useAuth()
   const api = useApi()
@@ -46,7 +67,6 @@ function LibraryPage() {
     watchlists,
     selectedWatchlistId,
     selectedWatchlist,
-    isLoading: watchlistsLoading,
     selectWatchlist,
     refreshWatchlists,
   } = useWatchlists()
@@ -98,6 +118,18 @@ function LibraryPage() {
 
   // Roll the dice modal state
   const [showDice, setShowDice] = useState(false)
+
+  // Keep the selected tab in view when the row is wider than the screen (#460). Only the row
+  // is scrolled; scrollIntoView could move the page too.
+  const tabsRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const row = tabsRef.current
+    const tab = row?.querySelector('[aria-pressed="true"]')
+    if (!row || !tab) return
+    const rowBox = row.getBoundingClientRect()
+    const tabBox = tab.getBoundingClientRect()
+    row.scrollLeft += tabBox.left + tabBox.width / 2 - (rowBox.left + rowBox.width / 2)
+  }, [activeTab])
 
   // Fetch entries when selected watchlist changes
   useEffect(() => {
@@ -270,17 +302,31 @@ function LibraryPage() {
       <section className="hero-panel compact-panel">
         <div className="hero-copy">
           <p className="section-kicker">Library</p>
-          <h2>{selectedWatchlist?.name ?? 'Your watchlist'}</h2>
+          <div className="library-list-row">
+            {/* Not gated on loading: a refresh would swap the switcher out for a moment */}
+            {watchlists.length > 0 ? (
+              <WatchlistDropdown
+                watchlists={watchlists}
+                selectedWatchlistId={selectedWatchlistId}
+                onSelect={selectWatchlist}
+                onCreateNew={() => setShowCreateForm(v => !v)}
+              />
+            ) : (
+              <h2>Your watchlist</h2>
+            )}
 
-          {/* Watchlist selector */}
-          {!watchlistsLoading && watchlists.length > 0 && (
-            <WatchlistDropdown
-              watchlists={watchlists}
-              selectedWatchlistId={selectedWatchlistId}
-              onSelect={selectWatchlist}
-              onCreateNew={() => setShowCreateForm(v => !v)}
-            />
-          )}
+            {selectedWatchlist && (
+              <button
+                className="watchlist-manage-btn"
+                aria-label="Manage list"
+                title="Manage list"
+                // Safari doesn't focus a clicked button; see Dialog (#453)
+                onClick={e => { e.currentTarget.focus(); void flush(); setShowManageModal(true) }}
+              >
+                <ManageIcon />
+              </button>
+            )}
+          </div>
 
           {/* Create form */}
           {showCreateForm && (
@@ -301,17 +347,6 @@ function LibraryPage() {
             </form>
           )}
 
-          {/* Manage button */}
-          {selectedWatchlist && (
-            <button
-              className="watchlist-manage-btn"
-              // Safari doesn't focus a clicked button; see Dialog (#453)
-              onClick={e => { e.currentTarget.focus(); void flush(); setShowManageModal(true) }}
-            >
-              Manage
-            </button>
-          )}
-
           {/* List management modal */}
           {showManageModal && selectedWatchlist && (
             <ListManageModal
@@ -327,12 +362,13 @@ function LibraryPage() {
           )}
 
           {/* Status tabs */}
-          <div className="library-tabs">
+          <div className="library-tabs library-status-tabs" role="group" aria-label="Status" ref={tabsRef}>
             {STATUS_TABS.map(tab => (
               <button
                 key={tab.value}
                 className={`library-tab${activeTab === tab.value ? ' library-tab-active' : ''}`}
                 onClick={() => setSearchParam('status', tab.value)}
+                aria-pressed={activeTab === tab.value}
               >
                 {tab.label}
               </button>
