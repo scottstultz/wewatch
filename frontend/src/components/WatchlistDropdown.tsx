@@ -8,6 +8,7 @@ interface WatchlistDropdownProps {
   onCreateNew: () => void
 }
 
+// The page heading and the list switcher in one (#460), so the list name shows only once.
 function WatchlistDropdown({
   watchlists,
   selectedWatchlistId,
@@ -68,14 +69,17 @@ function WatchlistDropdown({
 
   return (
     <div className="watchlist-dropdown" ref={containerRef}>
-      <button
-        className="watchlist-dropdown-trigger"
-        onClick={handleToggle}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-      >
-        {selectedName} <span aria-hidden="true">&#9662;</span>
-      </button>
+      <h2>
+        <button
+          className="watchlist-dropdown-trigger"
+          onClick={handleToggle}
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+        >
+          <span className="watchlist-dropdown-name">{selectedName}</span>
+          <span className="watchlist-dropdown-caret" aria-hidden="true">&#9662;</span>
+        </button>
+      </h2>
 
       {isOpen && (
         <ul className="watchlist-dropdown-menu" role="listbox">
