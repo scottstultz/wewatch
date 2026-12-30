@@ -1,17 +1,16 @@
-// tsconfig.node.json covers this file for node:fs, but has no DOM types.
+// tsconfig.node.json covers this file, since the stylesheet helper uses node:fs, but has no DOM types.
 /// <reference lib="dom" />
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { blend, contrast, parseColor } from './test/contrast'
+import type { Rgb } from './test/contrast'
+import { css } from './test/stylesheet'
 
 // Loads the real stylesheet into jsdom, which applies selector specificity, and checks the colors
 // text ends up with. jsdom 29 gets the specificity of :where() wrong, so a rule using it can fail
-// here while rendering correctly in a browser. Read from disk because Vitest blanks .css imports.
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
+// here while rendering correctly in a browser.
 
 const GREY = 'rgb(148, 163, 184)' // #94a3b8
 const NEAR_WHITE = 'rgb(248, 250, 252)' // #f8fafc
-const BLUE = 'rgb(125, 211, 252)' // #7dd3fc
 const RED = 'rgb(248, 113, 113)' // #f87171
 
 /** The color of a <p> with the given classes inside a container with the given class. */
@@ -53,8 +52,9 @@ describe('text colors in panels and page headers (#450)', () => {
     expect(paragraphColor('panel', 'title-name')).toBe(NEAR_WHITE)
   })
 
-  it('shows section labels in blue', () => {
-    expect(paragraphColor('hero-copy', 'section-kicker')).toBe(BLUE)
+  // Blue until #467 kept the accent for things you can press or select
+  it('shows section labels in grey', () => {
+    expect(paragraphColor('hero-copy', 'section-kicker')).toBe(GREY)
   })
 
   it.each([
@@ -65,26 +65,6 @@ describe('text colors in panels and page headers (#450)', () => {
     expect(paragraphColor(container, className)).toBe(RED)
   })
 })
-
-type Rgb = [number, number, number]
-
-/** "rgb(…)" or "rgba(…)" as its channels and alpha. */
-function parseColor(color: string): { rgb: Rgb; alpha: number } {
-  const [r, g, b, alpha = 1] = (color.match(/[\d.]+/g) ?? []).map(Number)
-  return { rgb: [r, g, b], alpha }
-}
-
-function blend(top: Rgb, alpha: number, below: Rgb): Rgb {
-  return top.map((c, i) => c * alpha + below[i] * (1 - alpha)) as Rgb
-}
-
-function luminance(rgb: Rgb): number {
-  const [r, g, b] = rgb.map(c => {
-    const v = c / 255
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
 
 /** WCAG contrast of the marked element's text against everything painted behind it. */
 function contrastOf(html: string, page: Rgb = [15, 23, 32]): number {
@@ -99,11 +79,10 @@ function contrastOf(html: string, page: Rgb = [15, 23, 32]): number {
     const style = getComputedStyle(el)
     opacity *= Number(style.opacity || 1)
     const { rgb, alpha } = parseColor(style.backgroundColor)
-    if (rgb.every(Number.isFinite)) background = blend(rgb, alpha, background)
+    background = blend(rgb, alpha, background)
   }
   const text = blend(parseColor(getComputedStyle(target).color).rgb, opacity, background)
-  const [light, dark] = [luminance(text), luminance(background)].sort((a, b) => b - a)
-  return (light + 0.05) / (dark + 0.05)
+  return contrast(text, background)
 }
 
 describe('text contrast (#452)', () => {
@@ -154,7 +133,7 @@ describe('text contrast (#452)', () => {
 
   // Also catches placeholders, which getComputedStyle can't read in jsdom.
   it('uses the two dark greys for icons only, never text', () => {
-    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)
+    const rules = css.matchAll(/([^{}]+)\{([^{}]*)\}/g)
     const offenders = [...rules]
       .filter(([, , body]) => /(^|[;\s])color:\s*#(64748b|475569)/i.test(body))
       .map(([, selector]) => selector.trim())

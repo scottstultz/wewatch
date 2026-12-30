@@ -32,6 +32,9 @@
     "src/tap-targets.test.ts",
     "src/library-header.test.ts",
     "src/discover-header.test.ts",
-    "src/heading-styles.test.ts"
+    "src/heading-styles.test.ts",
+    "src/color-tokens.test.ts",
+    "src/test/contrast.ts",
+    "src/test/stylesheet.ts"
   ]
 }

@@ -1,12 +1,10 @@
-// tsconfig.node.json covers this file for node:fs, but has no DOM types.
+// tsconfig.node.json covers this file, since the stylesheet helper uses node:fs, but has no DOM types.
 /// <reference lib="dom" />
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { css } from './test/stylesheet'
 
 // Heading levels follow the page structure, so the look has to come from classes and
 // containers (#454). jsdom has no layout; compare real pages in a browser.
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
 
 const NEAR_WHITE = 'rgb(248, 250, 252)'
 
@@ -32,7 +30,7 @@ describe('heading styles (#454)', () => {
     ['Manage list title', '<div class="hero-copy"><dialog open><h2 class="list-manage-title" data-target>x</h2></dialog></div>', '1.125rem', '0px 0px 20px', NEAR_WHITE],
     ['Manage list section', '<div class="hero-copy"><h3 class="list-manage-section-title" data-target>x</h3></div>', '0.75rem', '0px 0px 12px', 'rgb(148, 163, 184)'],
     ['dice and tonight title', '<h2 class="flip-title" data-target>x</h2>', '1.125rem', '0px 0px 6px', NEAR_WHITE],
-    ['shelf heading', '<h2 class="suggestion-shelf-heading" data-target>x</h2>', '0.75rem', '0px 0px 0.75rem', 'rgb(125, 211, 252)'],
+    ['shelf heading', '<h2 class="suggestion-shelf-heading" data-target>x</h2>', '0.75rem', '0px 0px 0.75rem', 'rgb(148, 163, 184)'],
   ])('%s keeps its size, margin and color', (_name, html, fontSize, margin, color) => {
     const style = styleOf(html)
     // jsdom resolves rem to px or keeps it depending on version, so compare in rem
