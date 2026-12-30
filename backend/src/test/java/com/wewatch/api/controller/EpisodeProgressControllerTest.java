@@ -2,6 +2,7 @@ package com.wewatch.api.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,6 +16,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -24,8 +27,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.wewatch.api.dto.MarkEpisodesRequest.SeasonEpisodes;
 import com.wewatch.api.exception.ForbiddenException;
 import com.wewatch.api.model.EpisodeProgress;
 import com.wewatch.api.model.User;
@@ -242,5 +247,61 @@ class EpisodeProgressControllerTest {
 		)
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.message").value("Episode tracking is only available for TV shows"));
+	}
+
+	// ─── PUT /api/watchlists/{wId}/entries/{eId}/episodes (#458) ─────────────
+
+	private static final String MARK_BODY = """
+		{ "watched": true, "seasons": [
+		  { "seasonNumber": 1, "episodeNumbers": [1, 2] },
+		  { "seasonNumber": 2, "episodeNumbers": [1] }
+		] }
+		""";
+
+	private ResultActions putEpisodes(String body) throws Exception {
+		return mockMvc.perform(
+			put("/api/watchlists/10/entries/1/episodes")
+				.with(asUser(TEST_USER))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(body)
+		);
+	}
+
+	@Test
+	void markEpisodesReturnsTheChangedEpisodes() throws Exception {
+		when(episodeProgressService.markEpisodes(10L, 1L, true, List.of(
+			new SeasonEpisodes(1, List.of(1, 2)), new SeasonEpisodes(2, List.of(1))
+		))).thenReturn(List.of(new EpisodeProgress(3L, 1L, 2, 1, true, EPOCH)));
+
+		putEpisodes(MARK_BODY)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()").value(1))
+			.andExpect(jsonPath("$[0].seasonNumber").value(2))
+			.andExpect(jsonPath("$[0].watched").value(true));
+	}
+
+	@Test
+	void markEpisodesReturnsForbiddenWhenViewer() throws Exception {
+		doThrow(new ForbiddenException("Editor role required"))
+			.when(watchlistService).requireEditor(10L, 10L);
+
+		putEpisodes(MARK_BODY).andExpect(status().isForbidden());
+
+		verifyNoInteractions(episodeProgressService);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"{ \"seasons\": [{ \"seasonNumber\": 1, \"episodeNumbers\": [1] }] }",
+		"{ \"watched\": true, \"seasons\": [] }",
+		"{ \"watched\": true, \"seasons\": [null] }",
+		"{ \"watched\": true, \"seasons\": [{ \"episodeNumbers\": [1] }] }",
+		"{ \"watched\": true, \"seasons\": [{ \"seasonNumber\": 1, \"episodeNumbers\": [] }] }",
+		"{ \"watched\": true, \"seasons\": [{ \"seasonNumber\": 1, \"episodeNumbers\": [null] }] }",
+	})
+	void markEpisodesRejectsAnIncompleteBody(String body) throws Exception {
+		putEpisodes(body).andExpect(status().isBadRequest());
+
+		verifyNoInteractions(episodeProgressService);
 	}
 }

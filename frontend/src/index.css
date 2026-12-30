@@ -2622,6 +2622,8 @@ div.people-row-photo {
 .episode-list {
   display: flex;
   flex-direction: column;
+  /* .page is a grid, so without this a long title makes the list wider than the screen */
+  min-width: 0;
   padding: 0 16px;
   gap: 2px;
 }
@@ -2677,6 +2679,59 @@ div.people-row-photo {
 .episode-row-dimmed .episode-name,
 .episode-row-watched .episode-info .episode-name {
   color: #94a3b8;
+}
+
+/* "Mark watched up to here" sits beside the row, since the row is itself a button (#458) */
+.episode-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.episode-line .episode-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.episode-up-to-btn {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: #94a3b8;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.episode-up-to-btn[aria-disabled='true'] {
+  opacity: 0.4;
+}
+
+@media (hover: hover) {
+  .episode-up-to-btn:not([aria-disabled='true']):hover {
+    background: rgba(148, 163, 184, 0.1);
+  }
+}
+
+.mark-up-to-text {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.875rem;
+}
+
+.mark-up-to-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.mark-up-to-actions button {
+  min-height: 44px;
 }
 
 /* Only shows the state; the row is the control */
@@ -3786,6 +3841,7 @@ div.people-row-photo {
 .undo-snackbar-btn,
 .bulk-season-btn,
 .up-next-btn,
+.episode-up-to-btn,
 .provider-setup-pointer-dismiss {
   position: relative;
 }
@@ -3804,6 +3860,7 @@ div.people-row-photo {
 .undo-snackbar-btn::after,
 .bulk-season-btn::after,
 .up-next-btn::after,
+.episode-up-to-btn::after,
 .provider-setup-pointer-dismiss::after,
 .title-dismiss-btn::after,
 .search-clear-btn::after,

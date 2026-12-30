@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.wewatch.api.dto.BulkSeasonRequest;
 import com.wewatch.api.dto.EpisodeProgressResponse;
+import com.wewatch.api.dto.MarkEpisodesRequest;
 import com.wewatch.api.model.EpisodeProgress;
 import com.wewatch.api.model.User;
 import com.wewatch.api.service.EpisodeProgressService;
@@ -117,6 +118,33 @@ public class EpisodeProgressController {
 		return episodeProgressService.bulkMarkSeason(
 			watchlistId, entryId, seasonNumber, request.watched(), request.episodeNumbers()
 		)
+			.stream()
+			.map(this::toResponse)
+			.toList();
+	}
+
+	@PutMapping
+	@Operation(summary = "Mark a list of episodes watched or unwatched, across seasons",
+		description = "Sets the watched state of exactly the listed episodes in one transaction, so "
+			+ "either all of them change or none. Returns only the episodes that changed: those "
+			+ "already in the target state keep their watch date, and when marking watched, episodes "
+			+ "that have not aired yet are skipped. To undo, send the returned episodes back with the "
+			+ "opposite state. Requires editor or owner role on the watchlist.")
+	@ApiResponses({
+		@ApiResponse(responseCode = "200", description = "Episodes updated; returns the ones that changed"),
+		@ApiResponse(responseCode = "400", description = "The entry's title is not a TV show, or the request body failed validation"),
+		@ApiResponse(responseCode = "401", description = "Missing or invalid Authorization header"),
+		@ApiResponse(responseCode = "403", description = "Caller is not a member of the watchlist, or has viewer-only access"),
+		@ApiResponse(responseCode = "404", description = "Watchlist or entry not found")
+	})
+	public List<EpisodeProgressResponse> markEpisodes(
+		@PathVariable Long watchlistId,
+		@PathVariable Long entryId,
+		@AuthenticationPrincipal User caller,
+		@Valid @RequestBody MarkEpisodesRequest request
+	) {
+		watchlistService.requireEditor(watchlistId, caller.getId());
+		return episodeProgressService.markEpisodes(watchlistId, entryId, request.watched(), request.seasons())
 			.stream()
 			.map(this::toResponse)
 			.toList();

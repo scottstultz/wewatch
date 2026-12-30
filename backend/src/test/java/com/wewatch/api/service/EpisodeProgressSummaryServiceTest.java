@@ -121,6 +121,22 @@ class EpisodeProgressSummaryServiceTest {
 		assertThat(summary.showStatus()).isNull();
 	}
 
+	// Episodes marked together share one watched_at, so the query returns all of them (#458).
+	@Test
+	void picksTheFurthestOfEpisodesWatchedAtTheSameTime() {
+		EpisodeProgressCounts counts = counts(5L, 24, 24);
+		List<LastWatchedEpisode> tied = List.of(
+			lastWatched(5L, 2, 10), lastWatched(5L, 3, 4), lastWatched(5L, 3, 1), lastWatched(5L, 1, 10)
+		);
+		when(episodeProgressRepository.summarizeByEntryIds(anyList())).thenReturn(List.of(counts));
+		when(episodeProgressRepository.findLastWatchedByEntryIds(anyList())).thenReturn(tied);
+
+		EpisodeProgressSummary summary = service.buildSummaries(Map.of(5L, "1399")).get(5L);
+
+		assertThat(summary.lastWatchedSeason()).isEqualTo(3);
+		assertThat(summary.lastWatchedEpisode()).isEqualTo(4);
+	}
+
 	@Test
 	void buildsSummaryWithNullAirDateAndMissingLastWatched() {
 		EpisodeProgressCounts counts = counts(5L, 5, 3);

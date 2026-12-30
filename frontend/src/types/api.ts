@@ -317,6 +317,12 @@ export interface SuggestionShelf {
   providerFiltered: boolean
 }
 
+/** Episodes of one season, as sent to mark several seasons at once (#458) */
+export interface SeasonEpisodes {
+  seasonNumber: number
+  episodeNumbers: number[]
+}
+
 export interface EpisodeProgress {
   id: number
   watchlistEntryId: number

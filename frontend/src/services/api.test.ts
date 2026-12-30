@@ -22,6 +22,7 @@ describe('writes sent while leaving a page (#448)', () => {
   it.each([
     ['removing a title', () => api.removeFromWatchlist(1, 10)],
     ['bulk marking a season', () => api.bulkMarkSeason(1, 10, 2, false, [1, 2])],
+    ['marking episodes across seasons', () => api.markEpisodes(1, 10, true, [{ seasonNumber: 1, episodeNumbers: [1] }])],
   ])('outlives the page when %s', async (_name, write) => {
     fetchMock.mockResolvedValue(ok())
 
@@ -131,5 +132,26 @@ describe('getWatchlistEntry (#455)', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 500 }))
 
     await expect(api.getWatchlistEntry(1, 10)).rejects.toThrow('500')
+  })
+})
+
+describe('markEpisodes (#458)', () => {
+  const seasons = [{ seasonNumber: 1, episodeNumbers: [1, 2] }, { seasonNumber: 2, episodeNumbers: [1] }]
+
+  it('sends every season in one request and returns what changed', async () => {
+    fetchMock.mockResolvedValue(ok([{ id: 5 }]))
+
+    await expect(api.markEpisodes(1, 10, true, seasons)).resolves.toEqual([{ id: 5 }])
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/watchlists\/1\/entries\/10\/episodes$/)
+    expect(init).toMatchObject({ method: 'PUT', body: JSON.stringify({ watched: true, seasons }) })
+  })
+
+  it('throws when the request fails', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 }))
+
+    await expect(api.markEpisodes(1, 10, true, seasons)).rejects.toThrow('500')
   })
 })
