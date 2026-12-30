@@ -1,11 +1,65 @@
+/* Every color comes from here (#467), each with one job: accent for primary actions, links,
+   selection and focus; success, warning and danger for outcomes and watch status. "soft" is a
+   tinted fill, "medium" the same fill on hover or for the current page. color-tokens.test.ts
+   checks that nothing sets a raw color and that text is readable. */
+:root {
+  --surface-page: #0f1720;
+  --surface-panel: rgba(15, 23, 42, 0.88);
+  --surface-bar: rgba(11, 18, 26, 0.94);
+  --surface-raised: #1e293b;
+  --surface-toast: rgba(15, 23, 42, 0.97);
+  --surface-field: rgba(15, 23, 42, 0.6);
+  --surface-tint: rgba(148, 163, 184, 0.1);
+  --surface-track: rgba(148, 163, 184, 0.2);
+  --surface-overlay: rgba(0, 0, 0, 0.55);
+
+  --border-subtle: rgba(148, 163, 184, 0.12);
+  --border: rgba(148, 163, 184, 0.18);
+  --border-control: rgba(148, 163, 184, 0.28);
+  --border-strong: rgba(148, 163, 184, 0.5);
+
+  --text-strong: #f8fafc;
+  --text: #e2e8f0;
+  --text-soft: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-on-accent: #0f1720;
+  /* Too dark for text (#452) */
+  --icon-muted: #475569;
+
+  /* The logo's teal */
+  --accent: #22b6b0;
+  --accent-hover: #4fd1cb;
+  --accent-soft: rgba(34, 182, 176, 0.12);
+  --accent-medium: rgba(34, 182, 176, 0.22);
+  --accent-border: rgba(34, 182, 176, 0.5);
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.12);
+  --success-medium: rgba(52, 211, 153, 0.22);
+  --success-border: rgba(52, 211, 153, 0.4);
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --warning-medium: rgba(251, 191, 36, 0.22);
+  --warning-border: rgba(251, 191, 36, 0.4);
+
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.1);
+  --danger-medium: rgba(248, 113, 113, 0.2);
+  --danger-border: rgba(248, 113, 113, 0.4);
+
+  --shadow: rgba(0, 0, 0, 0.45);
+  --shadow-text: rgba(0, 0, 0, 0.9);
+}
+
 :root {
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;
   line-height: 1.5;
   font-weight: 400;
-  color: #e5e7eb;
-  background: #0f1720;
+  color: var(--text);
+  background: var(--surface-page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -26,7 +80,7 @@ body {
   margin: 0;
   min-height: 100vh;
   overflow-x: hidden;
-  background: #0f1720;
+  background: var(--surface-page);
 }
 
 button,
@@ -51,6 +105,12 @@ a {
   min-height: 100vh;
 }
 
+/* Fields turn this off below and color their border instead */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Out of sight but still read by screen readers, for a page with no visible heading (#454) */
 .visually-hidden {
   position: absolute;
@@ -72,15 +132,15 @@ a {
   gap: 1rem;
   padding: 2rem;
   text-align: center;
-  background: #0f1720;
+  background: var(--surface-page);
 }
 
 .error-boundary button {
   padding: 0.6rem 1.4rem;
-  border: 1px solid #334155;
+  border: 1px solid var(--border-control);
   border-radius: 0.5rem;
-  background: #1e293b;
-  color: #e5e7eb;
+  background: var(--surface-raised);
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -106,8 +166,8 @@ a {
   top: 0;
   z-index: 10;
   padding: calc(16px + env(safe-area-inset-top)) 16px 14px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(11, 18, 26, 0.9);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-bar);
   backdrop-filter: blur(16px);
   display: flex;
   align-items: center;
@@ -118,37 +178,29 @@ a {
   font-size: 0.875rem;
   padding: 6px 12px;
   border-radius: 8px;
-  color: #94a3b8;
+  color: var(--text-muted);
   background: none;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border-control);
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
 
 .sign-out-btn-mobile:hover {
-  color: #f8fafc;
-  border-color: rgba(148, 163, 184, 0.5);
+  color: var(--text-strong);
+  border-color: var(--border-strong);
 }
 
 .brand-kicker,
 .section-kicker {
-  color: #7dd3fc;
+  color: var(--text-muted);
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0;
 }
 
-.mobile-title,
-.brand-title,
 .hero-copy h1,
 .panel h2 {
-  color: #f8fafc;
-}
-
-.mobile-title {
-  font-size: 1.375rem;
-  line-height: 1.15;
-  margin-top: 4px;
+  color: var(--text-strong);
 }
 
 .page-frame {
@@ -163,9 +215,9 @@ a {
 .hero-panel,
 .panel,
 .stat-card {
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.88);
+  background: var(--surface-panel);
   padding: 24px;
   min-width: 0;
 }
@@ -195,7 +247,7 @@ a {
 .hero-copy p:not([class]),
 .panel p:not([class]),
 .stat-label {
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .stats-grid,
@@ -224,7 +276,7 @@ a {
 }
 
 .stat-value {
-  color: #f8fafc;
+  color: var(--text-strong);
   font-size: 1.75rem;
   font-weight: 700;
 }
@@ -243,8 +295,8 @@ a {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(11, 18, 26, 0.96);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-bar);
   backdrop-filter: blur(16px);
 }
 
@@ -262,7 +314,7 @@ a {
   gap: 3px;
   min-height: 48px;
   border-radius: 8px;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.6875rem;
   line-height: 1.3;
 }
@@ -281,8 +333,8 @@ a {
 }
 
 .mobile-nav-link-active {
-  color: #f8fafc;
-  background: rgba(37, 99, 235, 0.22);
+  color: var(--text-strong);
+  background: var(--accent-medium);
 }
 
 /* Unseen "Returning this week" count on the Home nav entry (#360). */
@@ -295,8 +347,8 @@ a {
   margin-left: 8px;
   padding: 0 5px;
   border-radius: 9px;
-  background: rgba(251, 191, 36, 0.18);
-  color: #fbbf24;
+  background: var(--warning-soft);
+  color: var(--warning);
   font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1;
@@ -309,8 +361,8 @@ a {
   top: 1px;
   left: calc(50% + 3px);
   margin-left: 0;
-  background: #fbbf24;
-  color: #0f1720;
+  background: var(--warning);
+  color: var(--text-on-accent);
 }
 
 @media (min-width: 720px) {
@@ -338,9 +390,9 @@ a {
     justify-content: space-between;
     gap: 28px;
     padding: 28px 24px;
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    background: rgba(15, 23, 42, 0.76);
+    background: var(--surface-panel);
     min-height: calc(100vh - 48px);
     position: sticky;
     top: 24px;
@@ -357,12 +409,6 @@ a {
     gap: 8px;
   }
 
-  .brand-title {
-    margin: 0;
-    font-size: 1.75rem;
-    line-height: 1.1;
-  }
-
   .nav-stack {
     display: grid;
     gap: 8px;
@@ -373,13 +419,13 @@ a {
     min-height: 48px;
     padding: 0 14px;
     border-radius: 8px;
-    color: #94a3b8;
+    color: var(--text-muted);
     font-size: 0.95rem;
   }
 
   .nav-link-active {
-    color: #f8fafc;
-    background: rgba(37, 99, 235, 0.2);
+    color: var(--text-strong);
+    background: var(--accent-medium);
   }
 
   .sidebar-bottom {
@@ -394,7 +440,7 @@ a {
 
   .sidebar-user-name {
     font-size: 0.8125rem;
-    color: #94a3b8;
+    color: var(--text-muted);
     padding: 0 14px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -408,9 +454,9 @@ a {
     min-height: 40px;
     padding: 0 14px;
     border-radius: 8px;
-    color: #94a3b8;
+    color: var(--text-muted);
     background: none;
-    border: 1px solid rgba(148, 163, 184, 0.28);
+    border: 1px solid var(--border-control);
     font-size: 0.9375rem;
     cursor: pointer;
     width: 100%;
@@ -418,29 +464,25 @@ a {
   }
 
   .sign-out-btn:hover {
-    color: #f8fafc;
-    border-color: rgba(148, 163, 184, 0.5);
+    color: var(--text-strong);
+    border-color: var(--border-strong);
   }
 
   .shell-main {
     min-height: calc(100vh - 48px);
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    background: rgba(15, 23, 42, 0.76);
+    background: var(--surface-panel);
     overflow: clip;
   }
 
   .mobile-header {
     padding: 24px 28px 18px;
-    background: rgba(15, 23, 42, 0.88);
+    background: var(--surface-panel);
   }
 
   .sign-out-btn-mobile {
     display: none;
-  }
-
-  .mobile-title {
-    font-size: 1.875rem;
   }
 
   .page-frame {
@@ -461,6 +503,42 @@ a {
   }
 }
 
+/* ── Primary buttons (#467) ───────────────────────────────── */
+
+/* One look for the main action everywhere; each class adds only its size. */
+.sign-in-submit,
+.genre-filter-apply,
+.settings-save-btn,
+.watchlist-create-btn,
+.flip-go-btn {
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+@media (hover: hover) {
+  .sign-in-submit:hover:not(:disabled),
+  .genre-filter-apply:hover:not(:disabled),
+  .settings-save-btn:hover:not(:disabled),
+  .watchlist-create-btn:hover:not(:disabled),
+  .flip-go-btn:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+}
+
+.sign-in-submit:disabled,
+.genre-filter-apply:disabled,
+.settings-save-btn:disabled,
+.watchlist-create-btn:disabled,
+.flip-go-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ── Sign-in page ─────────────────────────────────────────── */
 
 .sign-in-page {
@@ -469,7 +547,7 @@ a {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: #0f1720;
+  background: var(--surface-page);
 }
 
 .sign-in-card {
@@ -478,9 +556,9 @@ a {
   display: grid;
   gap: 28px;
   padding: 36px 32px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.88);
+  background: var(--surface-panel);
 }
 
 .sign-in-brand {
@@ -492,12 +570,12 @@ a {
   margin: 0;
   font-size: 1.5rem;
   line-height: 1.15;
-  color: #f8fafc;
+  color: var(--text-strong);
 }
 
 .sign-in-prompt {
   margin: 0;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.9375rem;
 }
 
@@ -512,17 +590,17 @@ a {
 }
 
 .sign-in-label {
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-size: 0.875rem;
 }
 
 .sign-in-input {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.6);
-  color: #f8fafc;
+  background: var(--surface-field);
+  color: var(--text-strong);
   font-size: 0.9375rem;
   outline: none;
   transition: border-color 0.15s;
@@ -530,16 +608,16 @@ a {
 }
 
 .sign-in-input:focus {
-  border-color: #6366f1;
+  border-color: var(--accent);
 }
 
 .sign-in-email-btn {
   width: 100%;
   padding: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
   background: transparent;
-  color: #f8fafc;
+  color: var(--text-strong);
   font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
@@ -547,48 +625,32 @@ a {
 }
 
 .sign-in-email-btn:hover {
-  border-color: #6366f1;
+  border-color: var(--accent);
 }
 
 .sign-in-submit {
   width: 100%;
   padding: 10px;
-  border: none;
-  border-radius: 8px;
-  background: #4f46e5;
-  color: #f8fafc;
   font-size: 0.9375rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s;
   margin-top: 4px;
-}
-
-.sign-in-submit:hover:not(:disabled) {
-  background: #4338ca;
-}
-
-.sign-in-submit:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .sign-in-error {
   margin: 0;
-  color: #f87171;
+  color: var(--danger);
   font-size: 0.875rem;
   text-align: center;
 }
 
 .sign-in-field-error {
   margin: 0;
-  color: #f87171;
+  color: var(--danger);
   font-size: 0.8125rem;
 }
 
 .sign-in-toggle {
   margin: 0;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.875rem;
   text-align: center;
 }
@@ -596,7 +658,7 @@ a {
 .sign-in-toggle-btn {
   background: none;
   border: none;
-  color: #818cf8;
+  color: var(--accent);
   font-size: inherit;
   cursor: pointer;
   padding: 0;
@@ -605,14 +667,14 @@ a {
 }
 
 .sign-in-toggle-btn:hover {
-  color: #a5b4fc;
+  color: var(--accent-hover);
 }
 
 .sign-in-divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
@@ -621,7 +683,7 @@ a {
   content: '';
   flex: 1;
   height: 1px;
-  background: rgba(148, 163, 184, 0.18);
+  background: var(--surface-track);
 }
 
 .sign-in-button-wrap {
@@ -631,7 +693,7 @@ a {
 
 .sign-in-google-unavailable {
   margin: 0;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.875rem;
   text-align: center;
 }
@@ -645,10 +707,10 @@ a {
 .search-input {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.6);
-  color: #f8fafc;
+  background: var(--surface-field);
+  color: var(--text-strong);
   font-size: 1rem;
   outline: none;
   transition: border-color 0.15s;
@@ -666,11 +728,11 @@ a {
 }
 
 .search-input::placeholder {
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .search-input:focus {
-  border-color: rgba(37, 99, 235, 0.7);
+  border-color: var(--accent);
 }
 
 .search-clear-btn {
@@ -678,7 +740,7 @@ a {
   right: 8px;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(148, 163, 184, 0.2);
+  background: var(--surface-track);
   border: none;
   border-radius: 50%;
   width: 22px;
@@ -686,7 +748,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.75rem;
   cursor: pointer;
   line-height: 1;
@@ -694,18 +756,18 @@ a {
 }
 
 .search-clear-btn:hover {
-  background: rgba(148, 163, 184, 0.35);
-  color: #f8fafc;
+  background: var(--border-control);
+  color: var(--text-strong);
 }
 
 .search-status {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.9375rem;
   padding: 4px 0;
 }
 
 .search-status-error {
-  color: #f87171;
+  color: var(--danger);
 }
 
 /* ── Suggestion shelves ───────────────────────────────────── */
@@ -725,7 +787,7 @@ a {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #7dd3fc;
+  color: var(--text-muted);
   margin-bottom: 0.75rem;
 }
 
@@ -748,7 +810,7 @@ a {
   padding-bottom: 8px;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+  scrollbar-color: var(--surface-track) transparent;
 }
 
 .suggestion-shelf-row .title-card {
@@ -763,7 +825,7 @@ a {
 }
 
 .title-card-clickable:hover {
-  border-color: rgba(148, 163, 184, 0.4);
+  border-color: var(--border-strong);
   transform: translateY(-2px);
 }
 
@@ -793,7 +855,7 @@ a {
 
 .title-card-clickable:has(.title-link:focus-visible),
 .title-row-clickable:has(.title-link:focus-visible) {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -803,14 +865,14 @@ a {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.875rem;
 }
 
 .title-detail-meta span:not(:last-child)::after {
   content: '·';
   margin-left: 12px;
-  color: rgba(148, 163, 184, 0.5);
+  color: var(--text-muted);
 }
 
 .title-detail-genres {
@@ -823,8 +885,8 @@ a {
   font-size: 0.75rem;
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.12);
-  color: #cbd5e1;
+  background: var(--surface-tint);
+  color: var(--text-soft);
 }
 
 /* "Watch trailer" link (#340) — a column flex child, so it has to opt out of
@@ -833,18 +895,18 @@ a {
   align-self: flex-start;
   margin-top: 6px;
   padding: 5px 12px;
-  border: 1px solid rgba(125, 211, 252, 0.35);
+  border: 1px solid var(--accent-border);
   border-radius: 999px;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: #7dd3fc;
+  color: var(--accent);
   text-decoration: none;
 }
 
 .title-detail-trailer:hover {
-  border-color: rgba(125, 211, 252, 0.6);
-  background: rgba(125, 211, 252, 0.1);
-  color: #bae6fd;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
 }
 
 .title-detail-season-list {
@@ -860,7 +922,7 @@ a {
   justify-content: space-between;
   align-items: center;
   padding: 10px 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .title-detail-season-row:last-child {
@@ -868,12 +930,12 @@ a {
 }
 
 .title-detail-season-name {
-  color: #f8fafc;
+  color: var(--text-strong);
   font-weight: 500;
 }
 
 .title-detail-season-count {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
@@ -890,10 +952,10 @@ a {
     width: 28px;
     min-height: 48px;
     align-self: stretch;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    background: var(--surface-panel);
+    border: 1px solid var(--border);
     border-radius: 6px;
-    color: #94a3b8;
+    color: var(--text-muted);
     font-size: 1.375rem;
     line-height: 1;
     cursor: pointer;
@@ -902,8 +964,8 @@ a {
   }
 
   .shelf-arrow:hover:not(:disabled) {
-    color: #f8fafc;
-    border-color: rgba(148, 163, 184, 0.4);
+    color: var(--text-strong);
+    border-color: var(--border-strong);
   }
 
   .shelf-arrow:disabled {
@@ -921,9 +983,9 @@ a {
 
 .title-card {
   position: relative;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.88);
+  background: var(--surface-panel);
   overflow: hidden;
   display: grid;
   grid-template-rows: auto 1fr;
@@ -937,7 +999,7 @@ a {
 }
 
 .title-poster-empty {
-  background: rgba(148, 163, 184, 0.08);
+  background: var(--surface-tint);
 }
 
 .title-card-body {
@@ -958,21 +1020,21 @@ a {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #60a5fa;
+  color: var(--text-muted);
 }
 
 .title-name {
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: #f8fafc;
+  color: var(--text-strong);
   line-height: 1.3;
 }
 
 .title-year {
   margin: 0;
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 /* The credited role on a filmography tile (#401). Roles run long
@@ -983,7 +1045,7 @@ a {
 .title-role {
   margin: 0;
   font-size: 0.8125rem;
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-style: italic;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1002,50 +1064,26 @@ a {
   }
 }
 
-.title-add-btn {
-  margin-top: 6px;
-  padding: 6px 10px;
-  border: 1px solid rgba(37, 99, 235, 0.6);
-  border-radius: 6px;
-  background: transparent;
-  color: #60a5fa;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-  justify-self: start;
-}
-
-.title-add-btn:hover:not(:disabled) {
-  background: rgba(37, 99, 235, 0.18);
-  border-color: rgba(37, 99, 235, 0.9);
-}
-
-.title-add-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .title-status-badge {
   display: inline-block;
   margin-top: 6px;
   padding: 4px 8px;
   border-radius: 6px;
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
+  background: var(--warning-soft);
+  color: var(--warning);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .title-status-badge-watching {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .title-status-badge-watched {
-  background: rgba(100, 116, 139, 0.2);
-  color: #94a3b8;
+  background: var(--surface-tint);
+  color: var(--text-muted);
 }
 
 /* ── Library section tabs ─────────────────────────────────── */
@@ -1058,10 +1096,10 @@ a {
 
 .library-tab {
   padding: 7px 16px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border-control);
   border-radius: 20px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -1069,14 +1107,14 @@ a {
 }
 
 .library-tab:hover {
-  background: rgba(148, 163, 184, 0.08);
-  color: #e2e8f0;
+  background: var(--surface-tint);
+  color: var(--text);
 }
 
 .library-tab-active {
-  border-color: rgba(37, 99, 235, 0.7);
-  background: rgba(37, 99, 235, 0.18);
-  color: #93c5fd;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 /* Library's status tabs: one line that scrolls sideways (#460). A scrolling row clips what
@@ -1103,7 +1141,7 @@ a {
 }
 
 .library-empty {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.9375rem;
   padding: 8px 0;
 }
@@ -1141,7 +1179,7 @@ a {
 }
 
 .cast-card:focus-visible {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1151,15 +1189,15 @@ a {
   object-fit: cover;
   border-radius: 8px;
   margin-bottom: 6px;
-  background: rgba(148, 163, 184, 0.1);
+  background: var(--surface-tint);
 }
 
 .cast-photo-placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  color: #475569;
+  border: 1px solid var(--border);
+  color: var(--icon-muted);
 }
 
 .cast-photo-placeholder-icon {
@@ -1176,7 +1214,7 @@ a {
 .people-row-heading {
   font-size: 0.95rem;
   font-weight: 600;
-  color: #cbd5e1;
+  color: var(--text-soft);
   margin: 0 0 12px;
 }
 
@@ -1203,7 +1241,7 @@ a {
 }
 
 .people-row-item:focus-visible {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -1213,7 +1251,7 @@ a {
   height: 96px;
   border-radius: 50%;
   object-fit: cover;
-  background: rgba(148, 163, 184, 0.1);
+  background: var(--surface-tint);
 }
 
 /* The placeholder variant is a div wrapping PersonSilhouette */
@@ -1221,14 +1259,14 @@ div.people-row-photo {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  color: #475569;
+  border: 1px solid var(--border);
+  color: var(--icon-muted);
 }
 
 .people-row-name {
   font-size: 0.85rem;
   line-height: 1.2;
-  color: #e2e8f0;
+  color: var(--text);
 }
 
 /* Cap at 2 tiles on mobile, 4 on web (#356). The server already popularity-
@@ -1245,7 +1283,7 @@ div.people-row-photo {
 
 /* Long TMDB biographies would push the filmography off-screen (#305) */
 .person-bio {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.875rem;
   line-height: 1.5;
   margin: 4px 0 0;
@@ -1267,14 +1305,14 @@ div.people-row-photo {
 }
 
 .cast-name {
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.3;
 }
 
 .cast-character {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.75rem;
   line-height: 1.3;
 }
@@ -1290,10 +1328,10 @@ div.people-row-photo {
 
 .title-action-btn {
   padding: 5px 9px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid var(--border-control);
   border-radius: 6px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
@@ -1301,14 +1339,14 @@ div.people-row-photo {
 }
 
 .title-action-btn:hover:not(:disabled) {
-  background: rgba(148, 163, 184, 0.1);
-  color: #e2e8f0;
+  background: var(--surface-tint);
+  color: var(--text);
 }
 
 .title-action-btn-danger:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.4);
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger-border);
 }
 
 .title-action-btn:disabled {
@@ -1316,54 +1354,9 @@ div.people-row-photo {
   cursor: default;
 }
 
-/* ── Status select ────────────────────────────────────────── */
-
-.title-status-select {
-  margin-top: 6px;
-  width: 100%;
-  padding: 5px 8px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 6px;
-  background: rgba(15, 23, 42, 0.6);
-  color: #f8fafc;
-  font: inherit;
-  font-size: 0.8125rem;
-  cursor: pointer;
-  outline: none;
-}
-
-.title-status-select:focus {
-  border-color: rgba(37, 99, 235, 0.7);
-}
-
-.title-status-select:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.title-status-select-want {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.35);
-}
-
-.title-status-select-watching {
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.35);
-}
-
-.title-status-select-watched {
-  background: rgba(100, 116, 139, 0.2);
-  color: #94a3b8;
-  border-color: rgba(100, 116, 139, 0.35);
-}
-
 /* ── Status element pinned to card bottom ─────────────────── */
 
-.title-card-body > .title-status-select,
 .title-card-body > .title-status-badge,
-.title-card-body > .title-add-row,
 .title-card-body > .discover-action-row,
 .title-card-body > .discover-status-picker {
   margin-top: auto;
@@ -1381,14 +1374,6 @@ div.people-row-photo {
   padding-top: 6px;
 }
 
-/* ── Discover add row (Library) ───────────────────────────── */
-
-.title-add-row {
-  display: grid;
-  gap: 6px;
-  margin-top: 6px;
-}
-
 /* ── Suggestion tile dismiss ("Not interested", #268, #463) ── */
 
 /* No border, so "Add" beside it reads as the main action. The two fit a 160px card with
@@ -1398,7 +1383,7 @@ div.people-row-photo {
   padding: 0;
   border: none;
   background: none;
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-size: 0.6875rem;
   font-weight: 500;
   white-space: nowrap;
@@ -1407,7 +1392,7 @@ div.people-row-photo {
 
 @media (hover: hover) {
   .title-dismiss-btn:hover {
-    color: #f8fafc;
+    color: var(--text-strong);
     text-decoration: underline;
   }
 }
@@ -1428,9 +1413,9 @@ div.people-row-photo {
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid rgba(148, 163, 184, 0.3);
+  border: 1px solid var(--border-control);
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.6);
+  background: var(--surface-field);
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
@@ -1450,14 +1435,14 @@ div.people-row-photo {
 
 .thumb-btn-up-active {
   filter: none;
-  border-color: rgba(52, 211, 153, 0.7);
-  background: rgba(52, 211, 153, 0.18);
+  border-color: var(--success);
+  background: var(--success-soft);
 }
 
 .thumb-btn-down-active {
   filter: none;
-  border-color: rgba(248, 113, 113, 0.7);
-  background: rgba(248, 113, 113, 0.18);
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .undo-snackbar-stack {
@@ -1494,20 +1479,20 @@ div.people-row-photo {
   gap: 14px;
   max-width: 100%;
   padding: 10px 16px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.97);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  background: var(--surface-toast);
+  box-shadow: 0 8px 24px var(--shadow);
 }
 
 .undo-snackbar-error {
-  border-color: rgba(248, 113, 113, 0.5);
-  color: #fca5a5;
+  border-color: var(--danger-border);
+  color: var(--danger);
   font-size: 0.85rem;
 }
 
 .undo-snackbar-text {
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.85rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1524,7 +1509,7 @@ div.people-row-photo {
   border: none;
   background: none;
   padding: 4px;
-  color: #34d399;
+  color: var(--accent);
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -1532,7 +1517,7 @@ div.people-row-photo {
 }
 
 .undo-snackbar-btn:hover {
-  color: #6ee7b7;
+  color: var(--accent-hover);
 }
 
 /* ── Discover round action button ─────────────────────────── */
@@ -1564,10 +1549,10 @@ div.people-row-photo {
 .discover-add-btn {
   min-width: 46px;
   padding: 5px 10px;
-  border: 1px solid rgba(52, 211, 153, 0.6);
+  border: 1px solid var(--accent-border);
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.15);
-  color: #34d399;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
@@ -1576,8 +1561,8 @@ div.people-row-photo {
 }
 
 .discover-add-btn:hover:not(:disabled) {
-  background: rgba(52, 211, 153, 0.28);
-  border-color: #34d399;
+  background: var(--accent-medium);
+  border-color: var(--accent);
 }
 
 .discover-add-btn:disabled {
@@ -1586,20 +1571,20 @@ div.people-row-photo {
 }
 
 .discover-add-btn-error {
-  border-color: rgba(248, 113, 113, 0.6);
-  background: rgba(248, 113, 113, 0.12);
-  color: #f87171;
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .discover-add-btn-error:hover:not(:disabled) {
-  background: rgba(248, 113, 113, 0.22);
-  border-color: #f87171;
+  background: var(--danger-medium);
+  border-color: var(--danger);
 }
 
 .discover-round-btn-added {
   border: none;
-  background: rgba(52, 211, 153, 0.18);
-  color: #34d399;
+  background: var(--success-soft);
+  color: var(--success);
   font-size: 1rem;
   cursor: default;
 }
@@ -1607,12 +1592,12 @@ div.people-row-photo {
 .discover-added-label {
   font-size: 0.75rem;
   font-weight: 500;
-  color: #94a3b8;
+  color: var(--text-muted);
   min-width: 0;
 }
 
 .discover-error-label {
-  color: #f87171;
+  color: var(--danger);
 }
 
 /* ── Discover status picker ───────────────────────────────── */
@@ -1654,36 +1639,35 @@ div.people-row-photo {
 }
 
 .discover-status-option-want {
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.3);
-  background: rgba(251, 191, 36, 0.08);
+  color: var(--warning);
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
 }
 
 .discover-status-option-want:hover {
-  background: rgba(251, 191, 36, 0.2);
-  border-color: rgba(251, 191, 36, 0.6);
+  background: var(--warning-medium);
+  border-color: var(--warning-border);
 }
 
 .discover-status-option-watching {
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.3);
-  background: rgba(52, 211, 153, 0.08);
+  color: var(--success);
+  border-color: var(--success-border);
+  background: var(--success-soft);
 }
 
 .discover-status-option-watching:hover {
-  background: rgba(52, 211, 153, 0.2);
-  border-color: rgba(52, 211, 153, 0.6);
+  background: var(--success-medium);
+  border-color: var(--success-border);
 }
 
 .discover-status-option-watched {
-  color: #94a3b8;
-  border-color: rgba(148, 163, 184, 0.3);
-  background: rgba(148, 163, 184, 0.08);
+  color: var(--text-muted);
+  border-color: var(--border-control);
+  background: var(--surface-tint);
 }
 
 .discover-status-option-watched:hover {
-  background: rgba(148, 163, 184, 0.15);
-  border-color: rgba(148, 163, 184, 0.5);
+  border-color: var(--border-strong);
 }
 
 .discover-status-option-current {
@@ -1694,26 +1678,25 @@ div.people-row-photo {
 /* Destructive Remove option, separated from the statuses above it */
 .discover-status-option-remove {
   margin-top: 6px;
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.3);
-  background: rgba(248, 113, 113, 0.08);
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
 }
 
 .discover-status-option-remove:hover {
-  background: rgba(248, 113, 113, 0.2);
-  border-color: rgba(248, 113, 113, 0.6);
+  border-color: var(--danger);
 }
 
 /* ── Home page panel rows ─────────────────────────────────── */
 
 .panel-empty {
   margin: 0;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.9375rem;
 }
 
 .home-error {
-  color: #f87171;
+  color: var(--danger);
   font-size: 0.9375rem;
   margin: 0;
 }
@@ -1742,7 +1725,7 @@ div.people-row-photo {
 }
 
 .title-row-clickable:hover {
-  background: rgba(148, 163, 184, 0.08);
+  background: var(--surface-tint);
 }
 
 .title-row-poster {
@@ -1754,7 +1737,7 @@ div.people-row-photo {
 }
 
 .title-row-poster-empty {
-  background: rgba(148, 163, 184, 0.08);
+  background: var(--surface-tint);
 }
 
 .title-row-body {
@@ -1815,28 +1798,28 @@ div.people-row-photo {
   gap: 0 6px;
   min-height: 48px;
   padding: 6px 8px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.88);
+  background: var(--surface-panel);
   text-align: center;
 }
 
 .count-link:hover {
-  background: rgba(148, 163, 184, 0.12);
+  background: var(--surface-tint);
 }
 
 .count-value {
-  color: #f8fafc;
+  color: var(--text-strong);
   font-size: 1.0625rem;
 }
 
 .count-label {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
 .tonight-link {
-  color: #7dd3fc;
+  color: var(--accent);
   text-decoration: underline;
 }
 
@@ -1884,7 +1867,7 @@ div.people-row-photo {
 
 .tmdb-attribution-text {
   font-size: 0.6875rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   line-height: 1.4;
   margin: 0;
 }
@@ -1892,7 +1875,7 @@ div.people-row-photo {
 .tmdb-page-footer-mobile {
   margin-top: 24px;
   padding-top: 16px;
-  border-top: 1px solid rgba(148, 163, 184, 0.10);
+  border-top: 1px solid var(--border-subtle);
 }
 
 @media (min-width: 1024px) {
@@ -1942,7 +1925,7 @@ div.people-row-photo {
 
 .watchlist-dropdown-caret {
   flex: none;
-  color: #7dd3fc;
+  color: var(--accent);
   font-size: 1rem;
 }
 
@@ -1953,12 +1936,12 @@ div.people-row-photo {
   min-width: 200px;
   padding: 4px 0;
   margin: 0;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #1e293b;
+  background: var(--surface-raised);
   list-style: none;
   z-index: 50;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px var(--shadow);
 }
 
 .watchlist-dropdown-item {
@@ -1968,7 +1951,7 @@ div.people-row-photo {
   padding: 8px 14px;
   border: none;
   background: transparent;
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-size: 0.8125rem;
   cursor: pointer;
   text-align: left;
@@ -1976,23 +1959,23 @@ div.people-row-photo {
 }
 
 .watchlist-dropdown-item:hover {
-  background: rgba(148, 163, 184, 0.1);
-  color: #f1f5f9;
+  background: var(--surface-tint);
+  color: var(--text-strong);
 }
 
 .watchlist-dropdown-item-active {
-  color: #7dd3fc;
+  color: var(--accent);
 }
 
 .watchlist-default-badge {
   font-size: 0.6875rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   margin-left: auto;
 }
 
 .watchlist-check {
   margin-left: auto;
-  color: #7dd3fc;
+  color: var(--accent);
 }
 
 /* When both badge and check are present, only check gets auto margin */
@@ -2003,16 +1986,16 @@ div.people-row-photo {
 .watchlist-dropdown-divider {
   height: 1px;
   margin: 4px 10px;
-  background: rgba(148, 163, 184, 0.15);
+  background: var(--surface-tint);
   list-style: none;
 }
 
 .watchlist-dropdown-item-new {
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .watchlist-dropdown-item-new:hover {
-  color: #7dd3fc;
+  color: var(--accent);
 }
 
 /* ── Create watchlist form ───────────────────────────────────── */
@@ -2029,56 +2012,40 @@ div.people-row-photo {
   flex: 1;
   min-width: 0;
   padding: 7px 12px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.6);
-  color: #f8fafc;
+  background: var(--surface-field);
+  color: var(--text-strong);
   font-size: 0.875rem;
   outline: none;
 }
 
 .watchlist-create-input:focus {
-  border-color: rgba(125, 211, 252, 0.5);
+  border-color: var(--accent);
 }
 
 .watchlist-create-input::placeholder {
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .watchlist-create-btn {
-  padding: 7px 16px;
-  border: 1px solid rgba(125, 211, 252, 0.4);
-  border-radius: 8px;
-  background: rgba(125, 211, 252, 0.12);
-  color: #7dd3fc;
+  padding: 8px 17px;
   font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
   white-space: nowrap;
-}
-
-.watchlist-create-btn:hover:not(:disabled) {
-  background: rgba(125, 211, 252, 0.2);
-}
-
-.watchlist-create-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .watchlist-cancel-btn {
   padding: 7px 12px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.875rem;
   cursor: pointer;
 }
 
 .watchlist-cancel-btn:hover {
-  background: rgba(148, 163, 184, 0.08);
+  background: var(--surface-tint);
 }
 
 /* ── Manage button ──────────────────────────────────────────── */
@@ -2091,17 +2058,17 @@ div.people-row-photo {
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-muted);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 
 .watchlist-manage-btn:hover {
-  background: rgba(148, 163, 184, 0.08);
-  color: #e2e8f0;
+  background: var(--surface-tint);
+  color: var(--text);
 }
 
 /* ── Dialog (#453) ─────────────────────────────────────────── */
@@ -2119,7 +2086,7 @@ div.people-row-photo {
   margin: 0;
   padding: 16px;
   border: none;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--surface-overlay);
   backdrop-filter: blur(4px);
   color: inherit;
 }
@@ -2129,6 +2096,11 @@ div.people-row-photo {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* It fills the screen, so a ring would run around the edge */
+.dialog-overlay:focus-visible {
+  outline: none;
 }
 
 /* .dialog-overlay already dims the page */
@@ -2145,10 +2117,10 @@ div.people-row-photo {
   max-height: 85vh;
   overflow-y: auto;
   padding: 28px 24px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid var(--border);
   border-radius: 14px;
-  background: #1e293b;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  background: var(--surface-raised);
+  box-shadow: 0 12px 40px var(--shadow);
 }
 
 .list-manage-close {
@@ -2158,19 +2130,19 @@ div.people-row-photo {
   padding: 4px 8px;
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 1.25rem;
   cursor: pointer;
   transition: color 0.15s;
 }
 
 .list-manage-close:hover {
-  color: #e2e8f0;
+  color: var(--text);
 }
 
 .list-manage-title {
   margin: 0 0 20px;
-  color: #f8fafc;
+  color: var(--text-strong);
   font-size: 1.125rem;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -2184,7 +2156,7 @@ div.people-row-photo {
 .list-manage-section {
   margin-bottom: 20px;
   padding-bottom: 16px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .list-manage-section:last-of-type {
@@ -2193,7 +2165,7 @@ div.people-row-photo {
 
 .list-manage-section-title {
   margin: 0 0 12px;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -2209,29 +2181,29 @@ div.people-row-photo {
 }
 
 .list-manage-setting-label {
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-size: 0.875rem;
 }
 
 .list-manage-default-active {
-  color: #7dd3fc;
+  color: var(--accent);
   font-size: 0.8125rem;
   font-weight: 500;
 }
 
 .watchlist-rename-btn {
   padding: 3px 10px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--border);
   border-radius: 6px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.75rem;
   cursor: pointer;
   transition: color 0.15s;
 }
 
 .watchlist-rename-btn:hover {
-  color: #e2e8f0;
+  color: var(--text);
 }
 
 .member-list {
@@ -2247,7 +2219,7 @@ div.people-row-photo {
   align-items: center;
   gap: 10px;
   padding: 6px 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .member-row:last-child {
@@ -2262,7 +2234,7 @@ div.people-row-photo {
 }
 
 .member-name {
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.875rem;
   font-weight: 500;
   white-space: nowrap;
@@ -2271,7 +2243,7 @@ div.people-row-photo {
 }
 
 .member-email {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
@@ -2285,34 +2257,29 @@ div.people-row-photo {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: #94a3b8;
-  background: rgba(100, 116, 139, 0.15);
+  color: var(--text-muted);
+  background: var(--surface-tint);
   white-space: nowrap;
 }
 
 .member-role-owner {
-  color: #7dd3fc;
-  background: rgba(125, 211, 252, 0.12);
-}
-
-.member-role-viewer {
-  color: #94a3b8;
-  background: rgba(100, 116, 139, 0.12);
+  color: var(--text);
+  background: var(--surface-tint);
 }
 
 .member-role-select {
   padding: 3px 8px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: rgba(15, 23, 42, 0.6);
-  color: #e2e8f0;
+  background: var(--surface-field);
+  color: var(--text);
   font-size: 0.75rem;
   cursor: pointer;
   outline: none;
 }
 
 .member-role-select:focus {
-  border-color: rgba(125, 211, 252, 0.5);
+  border-color: var(--accent);
 }
 
 .member-role-select:disabled {
@@ -2321,7 +2288,7 @@ div.people-row-photo {
 }
 
 .members-error {
-  color: #f87171;
+  color: var(--danger);
   font-size: 0.8125rem;
   margin: 8px 0;
 }
@@ -2331,10 +2298,10 @@ div.people-row-photo {
 .watchlist-delete-btn {
   margin-top: 12px;
   padding: 7px 16px;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  border: 1px solid var(--danger-border);
   border-radius: 8px;
   background: transparent;
-  color: #f87171;
+  color: var(--danger);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
@@ -2342,7 +2309,7 @@ div.people-row-photo {
 }
 
 .watchlist-delete-btn:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.1);
+  background: var(--danger-soft);
 }
 
 .watchlist-delete-btn:disabled {
@@ -2352,7 +2319,7 @@ div.people-row-photo {
 
 .list-delete-warning {
   margin: 0;
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
@@ -2378,7 +2345,7 @@ div.people-row-photo {
 }
 
 .discover-picker-label {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8125rem;
   white-space: nowrap;
 }
@@ -2386,23 +2353,23 @@ div.people-row-photo {
 /* Sets its own color: a classed paragraph in a page header gets none (#450) */
 .view-only-note {
   margin: 8px 0 0;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
 .discover-picker-select {
   padding: 5px 10px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.6);
-  color: #e2e8f0;
+  background: var(--surface-field);
+  color: var(--text);
   font-size: 0.8125rem;
   outline: none;
   cursor: pointer;
 }
 
 .discover-picker-select:focus {
-  border-color: rgba(125, 211, 252, 0.5);
+  border-color: var(--accent);
 }
 
 /* ── Show detail page ──────────────────────────────────────── */
@@ -2416,7 +2383,7 @@ div.people-row-photo {
 .show-detail-back-btn {
   background: none;
   border: none;
-  color: #7dd3fc;
+  color: var(--accent);
   font-size: 0.875rem;
   cursor: pointer;
   padding: 0;
@@ -2424,7 +2391,7 @@ div.people-row-photo {
 }
 
 .show-detail-back-btn:hover {
-  color: #bae6fd;
+  color: var(--accent-hover);
 }
 
 .show-detail-hero {
@@ -2522,7 +2489,7 @@ div.people-row-photo {
 .show-detail-progress {
   flex: 1 1 60px;
   height: 6px;
-  background: rgba(148, 163, 184, 0.2);
+  background: var(--surface-track);
   border-radius: 3px;
   overflow: hidden;
   max-width: 240px;
@@ -2530,7 +2497,7 @@ div.people-row-photo {
 
 .show-detail-progress-bar {
   height: 100%;
-  background: #7dd3fc;
+  background: var(--accent);
   border-radius: 3px;
   transition: width 0.3s ease;
 }
@@ -2538,7 +2505,7 @@ div.people-row-photo {
 .show-detail-progress-text {
   white-space: nowrap;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 /* ── Up next (#455) ────────────────────────────────────────── */
@@ -2563,11 +2530,11 @@ div.people-row-photo {
 .up-next-label,
 .up-next-air-date {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .up-next-episode {
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.8125rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -2577,17 +2544,17 @@ div.people-row-photo {
   flex-shrink: 0;
   min-width: 112px;
   padding: 8px 12px;
-  border: 1px solid rgba(125, 211, 252, 0.3);
+  border: 1px solid var(--accent-border);
   border-radius: 8px;
-  background: rgba(125, 211, 252, 0.1);
-  color: #7dd3fc;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .up-next-btn:hover:not(:disabled) {
-  background: rgba(125, 211, 252, 0.2);
+  background: var(--accent-medium);
 }
 
 .up-next-btn:disabled {
@@ -2614,17 +2581,17 @@ div.people-row-photo {
   appearance: none;
   -webkit-appearance: none;
   padding: 8px 40px 8px 12px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
   /* Custom chevron — iOS won't let us recolor its native select arrow, which is
      near-invisible on the dark theme. A light fill + explicit size + right
      padding keeps a clearly legible control. */
-  background-color: rgba(15, 23, 42, 0.6);
+  background-color: var(--surface-field);
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20stroke='%23cbd5e1'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M4%206l4%204%204-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 16px;
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.875rem;
   font-weight: 500;
   outline: none;
@@ -2632,13 +2599,13 @@ div.people-row-photo {
 }
 
 .season-select:focus {
-  border-color: rgba(125, 211, 252, 0.5);
+  border-color: var(--accent);
 }
 
 .season-label {
   display: inline-block;
   padding: 8px 0;
-  color: #f8fafc;
+  color: var(--text-strong);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -2655,18 +2622,18 @@ div.people-row-photo {
 
 .bulk-season-btn {
   padding: 5px 12px;
-  border: 1px solid rgba(125, 211, 252, 0.3);
+  border: 1px solid var(--accent-border);
   border-radius: 8px;
-  background: rgba(125, 211, 252, 0.1);
-  color: #7dd3fc;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.75rem;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .bulk-season-btn:hover:not(:disabled) {
-  background: rgba(125, 211, 252, 0.2);
-  border-color: rgba(125, 211, 252, 0.5);
+  background: var(--accent-medium);
+  border-color: var(--accent-border);
 }
 
 .bulk-season-btn:disabled {
@@ -2676,18 +2643,18 @@ div.people-row-photo {
 
 .bulk-season-btn-secondary {
   background: transparent;
-  border-color: rgba(148, 163, 184, 0.25);
-  color: #94a3b8;
+  border-color: var(--border-control);
+  color: var(--text-muted);
 }
 
 .bulk-season-btn-secondary:hover:not(:disabled) {
-  background: rgba(148, 163, 184, 0.1);
-  border-color: rgba(148, 163, 184, 0.4);
+  background: var(--surface-tint);
+  border-color: var(--border-strong);
 }
 
 .bulk-season-count {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   margin-left: 4px;
 }
 
@@ -2723,7 +2690,7 @@ div.people-row-photo {
    dismissing the season picker over an episode row */
 @media (hover: hover) {
   .episode-row:enabled:not([aria-disabled='true']):hover {
-    background: rgba(148, 163, 184, 0.06);
+    background: var(--surface-tint);
   }
 }
 
@@ -2741,10 +2708,10 @@ div.people-row-photo {
   min-height: 44px;
   margin-top: 8px;
   padding: 10px 18px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border-control);
   border-radius: 22px;
   background: transparent;
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.875rem;
   cursor: pointer;
 }
@@ -2752,7 +2719,7 @@ div.people-row-photo {
 /* Not aired yet. Dimmed by color, since opacity would drop the date below 4.5:1 (#452) */
 .episode-row-dimmed .episode-name,
 .episode-row-watched .episode-info .episode-name {
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 /* "Mark watched up to here" sits beside the row, since the row is itself a button (#458) */
@@ -2775,7 +2742,7 @@ div.people-row-photo {
   border: none;
   border-radius: 8px;
   background: none;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 1.125rem;
   cursor: pointer;
 }
@@ -2786,13 +2753,13 @@ div.people-row-photo {
 
 @media (hover: hover) {
   .episode-up-to-btn:not([aria-disabled='true']):hover {
-    background: rgba(148, 163, 184, 0.1);
+    background: var(--surface-tint);
   }
 }
 
 .mark-up-to-text {
   margin: 0;
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-size: 0.875rem;
 }
 
@@ -2813,7 +2780,7 @@ div.people-row-photo {
   width: 28px;
   height: 28px;
   flex-shrink: 0;
-  border: 2px solid rgba(148, 163, 184, 0.35);
+  border: 2px solid var(--border-strong);
   border-radius: 6px;
   background: transparent;
   color: transparent;
@@ -2827,14 +2794,14 @@ div.people-row-photo {
 
 @media (hover: hover) {
   .episode-row:enabled:not([aria-disabled='true']):hover .episode-checkbox {
-    border-color: #7dd3fc;
+    border-color: var(--accent);
   }
 }
 
 .episode-checkbox-checked {
-  background: #7dd3fc;
-  border-color: #7dd3fc;
-  color: #0f1720;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
 }
 
 .episode-info {
@@ -2846,7 +2813,7 @@ div.people-row-photo {
 
 .episode-name {
   font-size: 0.875rem;
-  color: #e2e8f0;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2854,20 +2821,20 @@ div.people-row-photo {
 
 .episode-meta {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 /* Episodes link on Library cards */
 
 .title-episodes-link {
   align-self: flex-start;
-  color: #7dd3fc;
+  color: var(--accent);
   font-size: 0.75rem;
   margin-top: 2px;
 }
 
 .title-episodes-link:hover {
-  color: #bae6fd;
+  color: var(--accent-hover);
   text-decoration: underline;
 }
 
@@ -2875,7 +2842,7 @@ div.people-row-photo {
   display: block;
   margin-top: 2px;
   font-size: 0.6875rem;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 /* "Returning this week" air date on a Home tile (#321) */
@@ -2883,7 +2850,7 @@ div.people-row-photo {
   display: block;
   margin-top: 2px;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 /* ── Flip a coin ──────────────────────────────────────────── */
@@ -2896,22 +2863,22 @@ div.people-row-photo {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: #1e3a5f;
-  border: 1px solid rgba(125, 211, 252, 0.25);
+  background: var(--surface-raised);
+  border: 1px solid var(--accent-border);
   font-size: 2rem;
   line-height: 1;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 16px var(--shadow);
   transition: transform 0.15s, box-shadow 0.15s;
   z-index: 9;
 }
 
 .flip-fab:hover {
   transform: scale(1.08);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 6px 22px var(--shadow);
 }
 
 .flip-fab:active {
@@ -2932,10 +2899,10 @@ div.people-row-photo {
   max-height: 85vh;
   overflow-y: auto;
   padding: 28px 24px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 1px solid var(--border);
   border-radius: 14px;
-  background: #1e293b;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  background: var(--surface-raised);
+  box-shadow: 0 12px 40px var(--shadow);
 }
 
 /* The picker (#366) makes the poster grid the only scroll region, so the toggle,
@@ -2979,14 +2946,14 @@ div.people-row-photo {
 
 .flip-title {
   margin: 0 0 6px;
-  color: #f8fafc;
+  color: var(--text-strong);
   font-size: 1.125rem;
   font-weight: 600;
 }
 
 .flip-subtitle {
   margin: 0 0 18px;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.875rem;
 }
 
@@ -3006,7 +2973,7 @@ div.people-row-photo {
    whole reason a caption is cheap here where a control would not be. */
 .flip-genre-caption {
   margin: 0;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
@@ -3033,7 +3000,7 @@ div.people-row-photo {
 }
 
 .flip-tile-selected {
-  border-color: #7dd3fc;
+  border-color: var(--accent);
 }
 
 .flip-tile-poster {
@@ -3048,8 +3015,8 @@ div.people-row-photo {
   align-items: center;
   justify-content: center;
   padding: 8px;
-  background: rgba(148, 163, 184, 0.12);
-  color: #cbd5e1;
+  background: var(--surface-tint);
+  color: var(--text-soft);
   font-size: 0.75rem;
   text-align: center;
 }
@@ -3064,8 +3031,8 @@ div.people-row-photo {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #7dd3fc;
-  color: #0f1720;
+  background: var(--accent);
+  color: var(--text-on-accent);
   font-size: 0.8125rem;
   font-weight: 700;
 }
@@ -3079,25 +3046,13 @@ div.people-row-photo {
 }
 
 .flip-count {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
 .flip-go-btn {
   padding: 10px 22px;
-  border: none;
-  border-radius: 8px;
-  background: #7dd3fc;
-  color: #0f1720;
   font-size: 0.9375rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.flip-go-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 /* Media toggle (#366) — reuses the app's segmented-control idiom (.library-tab),
@@ -3122,7 +3077,7 @@ div.people-row-photo {
 }
 
 .flip-slider-input:focus-visible {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 999px;
 }
@@ -3133,13 +3088,13 @@ div.people-row-photo {
 .flip-slider-input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.3);
+  background: var(--surface-track);
 }
 
 .flip-slider-input::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.3);
+  background: var(--surface-track);
 }
 
 .flip-slider-input::-webkit-slider-thumb {
@@ -3150,7 +3105,7 @@ div.people-row-photo {
   margin-top: -7px;
   border: none;
   border-radius: 50%;
-  background: #7dd3fc;
+  background: var(--accent);
   cursor: pointer;
 }
 
@@ -3159,7 +3114,7 @@ div.people-row-photo {
   height: 18px;
   border: none;
   border-radius: 50%;
-  background: #7dd3fc;
+  background: var(--accent);
   cursor: pointer;
 }
 
@@ -3167,12 +3122,12 @@ div.people-row-photo {
   display: flex;
   justify-content: space-between;
   margin-top: 6px;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.75rem;
 }
 
 .flip-slider-tick-active {
-  color: #7dd3fc;
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -3182,7 +3137,7 @@ div.people-row-photo {
   align-items: center;
   gap: 12px;
   margin: 8px 0 4px;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.875rem;
   text-align: center;
 }
@@ -3197,13 +3152,13 @@ div.people-row-photo {
   position: absolute;
   left: 6px;
   bottom: 6px;
-  color: #fff;
+  color: var(--text-strong);
   font-size: 0.6875rem;
   font-weight: 700;
   text-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.95),
-    0 0 3px rgba(0, 0, 0, 0.9),
-    0 0 8px rgba(0, 0, 0, 0.75);
+    0 1px 1px var(--shadow-text),
+    0 0 3px var(--shadow-text),
+    0 0 8px var(--shadow-text);
 }
 
 .flip-reveal {
@@ -3218,7 +3173,7 @@ div.people-row-photo {
   width: 180px;
   border-radius: 10px;
   overflow: hidden;
-  background: rgba(15, 23, 42, 0.6);
+  background: var(--surface-field);
 }
 
 .flip-reveal-poster {
@@ -3238,7 +3193,7 @@ div.people-row-photo {
 
 .flip-reveal-name {
   margin: 0;
-  color: #f8fafc;
+  color: var(--text-strong);
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -3260,18 +3215,18 @@ div.people-row-photo {
 
 .flip-secondary-btn {
   padding: 9px 16px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
   background: transparent;
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.875rem;
   cursor: pointer;
   transition: border-color 0.15s, color 0.15s;
 }
 
 .flip-secondary-btn:hover {
-  border-color: rgba(148, 163, 184, 0.5);
-  color: #f8fafc;
+  border-color: var(--border-strong);
+  color: var(--text-strong);
 }
 
 /* ── Pick for tonight (#456) ───────────────────────────────── */
@@ -3297,7 +3252,7 @@ div.people-row-photo {
 
 .tonight-tile-details,
 .tonight-pick-details {
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-size: 0.75rem;
 }
 
@@ -3361,11 +3316,11 @@ div.people-row-photo {
 }
 
 .discover-added-chip:hover .discover-round-btn-added {
-  background: rgba(52, 211, 153, 0.3);
+  background: var(--success-medium);
 }
 
 .discover-added-chip:hover .discover-added-label {
-  color: #e2e8f0;
+  color: var(--text);
 }
 
 .discover-status-option:disabled {
@@ -3379,7 +3334,7 @@ div.people-row-photo {
   width: 140px;
   height: 36px;
   border-radius: 18px;
-  background: rgba(148, 163, 184, 0.12);
+  background: var(--surface-tint);
 }
 
 .title-detail-add {
@@ -3405,7 +3360,7 @@ div.people-row-photo {
   height: 26px;
   border-radius: 6px;
   object-fit: cover;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 1px 4px var(--shadow);
 }
 
 /* "On your services" chip next to a provider-filtered shelf heading */
@@ -3417,8 +3372,8 @@ div.people-row-photo {
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: none;
-  background: rgba(52, 211, 153, 0.15);
-  color: #34d399;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 /* Where-to-watch list on the title detail page */
@@ -3435,25 +3390,26 @@ div.people-row-photo {
   gap: 8px;
   padding: 5px 12px 5px 6px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.12);
-  color: #cbd5e1;
+  background: var(--surface-tint);
+  color: var(--text-soft);
   font-size: 0.8125rem;
 }
 
 .justwatch-attribution {
   font-size: 0.6875rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   margin: 10px 0 0;
 }
 
 .justwatch-attribution a {
   text-decoration: underline;
+  color: var(--accent);
 }
 
 /* #419: quiet badge-meaning hint, paired with the JustWatch attribution */
 .provider-badge-hint {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   margin: 12px 0 0;
 }
 
@@ -3463,12 +3419,12 @@ div.people-row-photo {
   align-items: center;
   gap: 16px;
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   margin: 0 0 12px;
 }
 
 .provider-setup-pointer a {
-  color: #cbd5e1;
+  color: var(--accent);
   text-decoration: underline;
 }
 
@@ -3476,7 +3432,7 @@ div.people-row-photo {
   flex: none;
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 0.75rem;
   line-height: 1;
@@ -3484,7 +3440,7 @@ div.people-row-photo {
 }
 
 .provider-setup-pointer-dismiss:hover {
-  color: #cbd5e1;
+  color: var(--text-soft);
 }
 
 /* Streaming-service settings on the Profile page */
@@ -3510,10 +3466,10 @@ div.people-row-photo {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid var(--border-control);
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.6);
-  color: #cbd5e1;
+  background: var(--surface-field);
+  color: var(--text-soft);
   font-size: 0.8125rem;
   text-align: left;
   cursor: pointer;
@@ -3521,13 +3477,13 @@ div.people-row-photo {
 }
 
 .provider-chip:hover {
-  border-color: rgba(125, 211, 252, 0.5);
+  border-color: var(--accent-border);
 }
 
 .provider-chip-selected {
-  border-color: rgba(52, 211, 153, 0.6);
-  background: rgba(52, 211, 153, 0.12);
-  color: #f8fafc;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text-strong);
 }
 
 .provider-chip-logo {
@@ -3549,14 +3505,14 @@ div.people-row-photo {
   padding: 6px 12px;
   border: none;
   border-radius: 8px;
-  background: rgba(148, 163, 184, 0.12);
-  color: #94a3b8;
+  background: var(--surface-tint);
+  color: var(--text-muted);
   font-size: 0.8125rem;
   cursor: pointer;
 }
 
 .provider-show-all-btn:hover {
-  color: #e2e8f0;
+  color: var(--text);
 }
 
 .settings-save-row {
@@ -3568,28 +3524,12 @@ div.people-row-photo {
 
 .settings-save-btn {
   padding: 8px 22px;
-  border: none;
-  border-radius: 10px;
-  background: rgba(125, 211, 252, 0.9);
-  color: #0f172a;
   font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.settings-save-btn:hover {
-  background: #7dd3fc;
-}
-
-.settings-save-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 .settings-save-note {
   font-size: 0.8125rem;
-  color: #34d399;
+  color: var(--success);
 }
 
 /* ── Stats page (#323) ──────────────────────────────────────────────────── */
@@ -3613,7 +3553,7 @@ div.people-row-photo {
 
 .genre-name {
   font-size: 0.875rem;
-  color: #e2e8f0;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3621,14 +3561,14 @@ div.people-row-photo {
 
 .genre-track {
   height: 6px;
-  background: rgba(148, 163, 184, 0.2);
+  background: var(--surface-track);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .genre-bar {
   height: 100%;
-  background: #7dd3fc;
+  background: var(--accent);
   border-radius: 3px;
   transition: width 0.3s ease;
 }
@@ -3637,14 +3577,14 @@ div.people-row-photo {
    number — not a decoration. */
 .genre-value {
   font-size: 0.8125rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .genre-footnote,
 .stats-caveat {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .genre-footnote {
@@ -3696,10 +3636,10 @@ div.people-row-photo {
   align-items: center;
   gap: 4px;
   padding: 10px 14px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border-control);
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.6);
-  color: #cbd5e1;
+  background: var(--surface-field);
+  color: var(--text-soft);
   font-size: 0.875rem;
   white-space: nowrap;
   cursor: pointer;
@@ -3708,8 +3648,8 @@ div.people-row-photo {
 
 @media (hover: hover) {
   .genre-filter-trigger:hover {
-    border-color: rgba(125, 211, 252, 0.5);
-    color: #f1f5f9;
+    border-color: var(--accent-border);
+    color: var(--text-strong);
   }
 }
 
@@ -3720,8 +3660,8 @@ div.people-row-photo {
 }
 
 .genre-filter-trigger[aria-expanded='true'] {
-  border-color: rgba(125, 211, 252, 0.5);
-  color: #f1f5f9;
+  border-color: var(--accent-border);
+  color: var(--text-strong);
 }
 
 /* Anchored right, not left: the trigger sits at the right edge of the filter row, so a
@@ -3733,10 +3673,10 @@ div.people-row-photo {
   z-index: 50;
   width: min(320px, calc(100vw - 48px));
   padding: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #1e293b;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px var(--shadow);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -3758,7 +3698,7 @@ div.people-row-photo {
 /* What the last medium switch dropped. Transient, so it reads as a note rather than
    an error — no border, no red. */
 .genre-filter-notice {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.75rem;
   line-height: 1.4;
   margin: 0;
@@ -3787,7 +3727,7 @@ div.people-row-photo {
   align-items: flex-start;
   gap: 8px;
   padding: 4px 2px;
-  color: #cbd5e1;
+  color: var(--text-soft);
   font-size: 0.8125rem;
   line-height: 1.3;
   cursor: pointer;
@@ -3795,7 +3735,7 @@ div.people-row-photo {
 
 @media (hover: hover) {
   .genre-filter-option:hover {
-    color: #f1f5f9;
+    color: var(--text-strong);
   }
 }
 
@@ -3808,7 +3748,7 @@ div.people-row-photo {
   height: 15px;
   margin: 0;
   flex-shrink: 0;
-  accent-color: #7dd3fc;
+  accent-color: var(--accent);
   color-scheme: dark;
   cursor: pointer;
 }
@@ -3819,37 +3759,27 @@ div.people-row-photo {
   justify-content: space-between;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid rgba(148, 163, 184, 0.15);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .genre-filter-clear {
   padding: 6px 12px;
   border: none;
   border-radius: 8px;
-  background: rgba(148, 163, 184, 0.12);
-  color: #94a3b8;
+  background: var(--surface-tint);
+  color: var(--text-muted);
   font-size: 0.8125rem;
   cursor: pointer;
 }
 
 .genre-filter-apply {
   padding: 6px 16px;
-  border: none;
-  border-radius: 8px;
-  background: #2563eb;
-  color: #f8fafc;
   font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 @media (hover: hover) {
   .genre-filter-clear:hover {
-    color: #e2e8f0;
-  }
-
-  .genre-filter-apply:hover {
-    background: #1d4ed8;
+    color: var(--text);
   }
 }
 
@@ -3879,7 +3809,7 @@ div.people-row-photo {
    the search (#398) — the one place besides the Genres button and the empty state
    that names the scope. */
 .discover-scope-line {
-  color: #94a3b8;
+  color: var(--text-muted);
   font-size: 0.8125rem;
   margin: 0;
 }
@@ -3887,10 +3817,10 @@ div.people-row-photo {
 .browse-load-more {
   justify-self: start;
   padding: 10px 22px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
+  border: 1px solid var(--border-control);
   border-radius: 20px;
   background: transparent;
-  color: #e2e8f0;
+  color: var(--text);
   font-size: 0.9375rem;
   font-weight: 500;
   cursor: pointer;
@@ -3904,8 +3834,8 @@ div.people-row-photo {
 
 @media (hover: hover) {
   .browse-load-more:not(:disabled):hover {
-    background: rgba(148, 163, 184, 0.08);
-    border-color: rgba(148, 163, 184, 0.45);
+    background: var(--surface-tint);
+    border-color: var(--border-strong);
   }
 }
 
@@ -3915,7 +3845,7 @@ div.people-row-photo {
   padding: 0;
   border: none;
   background: none;
-  color: #93c5fd;
+  color: var(--accent);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;
@@ -3923,7 +3853,7 @@ div.people-row-photo {
 
 @media (hover: hover) {
   .link-button:hover {
-    color: #bfdbfe;
+    color: var(--accent-hover);
   }
 }
 

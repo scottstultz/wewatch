@@ -2102,10 +2102,43 @@ tile (#401) is therefore the link's own `title`.
 
 jsdom has no layout, so it can't show any of this; check with `elementFromPoint` in a real browser.
 
+## Color tokens (#467)
+
+Every color in `index.css` comes from a token in the `:root` block at the top, and each has one job:
+
+| Token | Used for |
+|---|---|
+| `--accent` | Primary actions, links, selection, progress and focus. The logo's teal |
+| `--success` | Success, "Added", thumbs up, "On your services", and the Watching status |
+| `--warning` | The Want to Watch status and the count on Home |
+| `--danger` | Errors, destructive actions and thumbs down |
+| `--text-*`, `--surface-*`, `--border-*` | Everything neutral |
+
+`-soft` is a tinted fill and `-medium` the stronger one, for hover and the current page. Labels that
+can't be pressed, such as section labels and "Movie", are grey so the accent keeps its meaning.
+
+The five solid primary buttons share one rule. A new one joins that selector list and sets only its
+size. Secondary actions, including "Add" and "Mark watched", are outlined with a tint.
+
+`color-tokens.test.ts` fails on a raw color, an unused token, or a rule for a class the app doesn't
+use. It also checks that text meets 4.5:1, but only on the surfaces listed in its `PAIRS`, so add a
+new combination there. The only raw color left is the season menu's arrow, an image in a
+`data:` URL that can't read tokens. The logos keep their brand colors in their components.
+
+One `:focus-visible` rule gives every control the accent ring. Fields turn it off and color their border.
+
+⚠️ **jsdom doesn't resolve `var()`.** Tests must load the stylesheet through `src/test/stylesheet.ts`,
+which fills the tokens in; otherwise `getComputedStyle` returns no usable color.
+
+⚠️ **Text on `--accent` must be dark** (`--text-on-accent`). White reaches only 2.4:1.
+
+⚠️ **On a dialog, use `-soft` behind colored text, not `-medium`**, where teal and red drop below 4.5:1.
+The same goes for grey text on `--surface-track`.
+
 ## Text contrast, tap areas and field labels (#452)
 
-Text and placeholders meet 4.5:1 against their background. The secondary grey is `#94a3b8`; the
-darker `#64748b` and `#475569` are for icons only. `text-colors.test.ts` enforces both.
+Text and placeholders meet 4.5:1 against their background. The secondary grey is `--text-muted`; the
+darker `--icon-muted` is for icons only. `text-colors.test.ts` enforces both.
 
 Everyday controls keep their visible size but take taps over at least 44×44px, through one shared
 `::after` rule at the end of `index.css`. To cover a new control, add it to that rule and to

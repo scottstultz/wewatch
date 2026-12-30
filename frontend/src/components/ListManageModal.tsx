@@ -211,7 +211,7 @@ function ListManageModal({
                     <option value="VIEWER">Viewer</option>
                   </select>
                 ) : (
-                  <span className={`member-role${member.role === 'VIEWER' ? ' member-role-viewer' : ''}`}>
+                  <span className="member-role">
                     {ROLE_LABELS[member.role]}
                   </span>
                 )}

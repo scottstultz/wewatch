@@ -1,12 +1,10 @@
-// tsconfig.node.json covers this file for node:fs, but has no DOM types.
+// tsconfig.node.json covers this file, since the stylesheet helper uses node:fs, but has no DOM types.
 /// <reference lib="dom" />
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { css } from './test/stylesheet'
 
 // jsdom has no layout, so this only proves that each control gets the shared 44px tap area.
 // Real sizes and overlaps need a browser.
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf-8')
 
 const IN_FLOW = [
   'thumb-btn',
