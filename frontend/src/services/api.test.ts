@@ -23,6 +23,7 @@ describe('writes sent while leaving a page (#448)', () => {
     ['removing a title', () => api.removeFromWatchlist(1, 10)],
     ['bulk marking a season', () => api.bulkMarkSeason(1, 10, 2, false, [1, 2])],
     ['marking episodes across seasons', () => api.markEpisodes(1, 10, true, [{ seasonNumber: 1, episodeNumbers: [1] }])],
+    ['saving streaming choices', () => api.updateStreamingSettings(7, 'US', [8])],
   ])('outlives the page when %s', async (_name, write) => {
     fetchMock.mockResolvedValue(ok())
 
@@ -153,5 +154,57 @@ describe('markEpisodes (#458)', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 500 }))
 
     await expect(api.markEpisodes(1, 10, true, seasons)).rejects.toThrow('500')
+  })
+})
+
+describe('saving streaming choices in order (#465)', () => {
+  const bodies = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')
+    .map(([, init]) => JSON.parse(init!.body as string).watchProviderIds)
+  const settle = () => new Promise(resolve => setTimeout(resolve))
+
+  it('holds a save until the one before it has finished', async () => {
+    let finish!: (r: Response) => void
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    fetchMock.mockImplementation(async () => ok({}))
+
+    const first = api.updateStreamingSettings(7, 'US', [8])
+    // A token refresh replaces the client, and must not start a second queue
+    const second = createApiClient('new-token', vi.fn()).updateStreamingSettings(7, 'US', [8, 9])
+    await settle()
+    expect(bodies()).toEqual([[8]])
+
+    finish(ok({}))
+    await Promise.all([first, second])
+    expect(bodies()).toEqual([[8], [8, 9]])
+  })
+
+  it('still sends the next save after a failed one', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network down'))
+    fetchMock.mockImplementation(async () => ok({}))
+
+    const first = api.updateStreamingSettings(7, 'US', [8])
+    const second = api.updateStreamingSettings(7, 'US', [8, 9])
+
+    await expect(first).rejects.toThrow('network down')
+    await second
+    expect(bodies()).toEqual([[8], [8, 9]])
+  })
+
+  it('makes a later read wait for a save that is still queued', async () => {
+    const finish: ((r: Response) => void)[] = []
+    fetchMock.mockImplementation(() => new Promise(resolve => { finish.push(resolve) }))
+
+    const saves = [api.updateStreamingSettings(7, 'US', [8]), api.updateStreamingSettings(7, 'US', [8, 9])]
+    const read = api.getMe()
+    await settle()
+    finish[0](ok({}))
+    await settle()
+    expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual(['PATCH', 'PATCH'])
+
+    finish[1](ok({}))
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    finish[2](ok({}))
+    await Promise.all([...saves, read])
   })
 })

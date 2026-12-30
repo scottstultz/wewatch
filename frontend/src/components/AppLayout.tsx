@@ -66,7 +66,6 @@ function AppLayout() {
       <div className="shell-main">
         <header className="mobile-header">
           <WeWatchLogo onDark height={36} />
-          <button className="sign-out-btn sign-out-btn-mobile" onClick={signOut}>Sign out</button>
         </header>
 
         <main className="page-frame">

@@ -170,7 +170,7 @@ describe('each page names itself (#454)', () => {
     ['/discover', 'Discover', 'Find something to watch.', /Because you like Sci-Fi/],
     ['/library', 'Library', /My List/, 'Severance'],
     ['/stats', 'Stats', 'Everything My List has watched.', 'Where the time goes'],
-    ['/profile', 'Profile', 'Your streaming services.', 'Streaming services'],
+    ['/profile', 'Profile', 'Your profile.', 'Streaming services'],
     ['/title/movie/tmdb/603', 'The Matrix', 'The Matrix', 'Where to watch'],
     ['/library/10?wl=1', 'Severance', 'Severance', 'Where to watch'],
     ['/person/1245', 'Keanu Reeves', 'Keanu Reeves', 'Keanu Reeves'],

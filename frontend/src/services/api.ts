@@ -53,6 +53,10 @@ export interface BackendUser {
 export const HELD_WRITE_WAIT_MS = 5000
 const heldWrites = new Set<Promise<unknown>>()
 
+// Settles when the last save of streaming choices has. Each save waits for it,
+// so an older one can't arrive last and overwrite a newer one (#465).
+let lastSettingsSave: Promise<unknown> = Promise.resolve()
+
 async function heldWritesSettled(): Promise<void> {
   if (heldWrites.size === 0) return
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -149,8 +153,10 @@ export function createApiClient(token: string, onUnauthorized: () => void) {
     }
   }
 
-  async function heldWriteFetch(url: string, init: RequestInit): Promise<Response> {
-    const write = authedFetch(url, { ...init, keepalive: true })
+  /** `after` must not reject. Reads wait for the write even while it is queued. */
+  async function heldWriteFetch(url: string, init: RequestInit, after?: Promise<unknown>): Promise<Response> {
+    const send = () => authedFetch(url, { ...init, keepalive: true })
+    const write = after ? after.then(send) : send()
     heldWrites.add(write)
     try {
       return await write
@@ -228,11 +234,13 @@ export function createApiClient(token: string, onUnauthorized: () => void) {
       watchRegion: string,
       watchProviderIds: number[],
     ): Promise<BackendUser> {
-      const response = await authedFetch(`${BASE_URL}/users/${userId}`, {
+      const save = heldWriteFetch(`${BASE_URL}/users/${userId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ watchRegion, watchProviderIds }),
-      })
+      }, lastSettingsSave)
+      lastSettingsSave = save.catch(() => {})
+      const response = await save
       if (!response.ok) throw new Error(`Failed to update streaming settings: ${response.status}`)
       return response.json() as Promise<BackendUser>
     },

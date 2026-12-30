@@ -1,3 +1,5 @@
+import type { AutosaveState } from '../hooks/useAutosave'
+
 export interface SnackbarOffer {
   message: string
   actionLabel: string
@@ -12,18 +14,39 @@ interface UndoSnackbarProps {
   offer?: SnackbarOffer | null
   /** Where a title was just added, with a way to change it (#462). */
   added?: SnackbarOffer | null
+  /** How saving on its own is going, on a page without a Save button (#465). */
+  autosave?: { state: AutosaveState; errorMessage: string; onRetry: () => void }
 }
 
 /**
  * The app's one floating message: something just happened, and it can be undone
  * or has failed (#268, #448), suggests a next step (#459), or names where a title
- * was added (#462). They can show at once: finishing one action early can fail while
+ * was added (#462), or tells how an automatic save went (#465). They can show at once: finishing one action early can fail while
  * the next is still undoable.
  */
-function UndoSnackbar({ message, onUndo, error, offer, added }: UndoSnackbarProps) {
-  if (!message && !error && !offer && !added) return null
+function UndoSnackbar({ message, onUndo, error, offer, added, autosave }: UndoSnackbarProps) {
+  if (!message && !error && !offer && !added && !autosave) return null
   return (
     <div className="undo-snackbar-stack">
+      {/* Above the others, which would otherwise move under the finger as it comes and goes */}
+      {autosave && (
+        // Always rendered: screen readers can miss a status that appears with its text
+        <div role="status">
+          {(autosave.state === 'saving' || autosave.state === 'saved') && (
+            <div className="undo-snackbar">
+              <span className="undo-snackbar-text">{autosave.state === 'saving' ? 'Saving…' : 'Saved'}</span>
+            </div>
+          )}
+        </div>
+      )}
+      {autosave?.state === 'error' && (
+        <div className="undo-snackbar undo-snackbar-error" role="alert">
+          <span>{autosave.errorMessage}</span>
+          <button className="undo-snackbar-btn" onClick={autosave.onRetry}>
+            Try again
+          </button>
+        </div>
+      )}
       {error && (
         <div className="undo-snackbar undo-snackbar-error" role="alert">
           {error}

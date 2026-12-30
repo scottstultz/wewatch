@@ -149,3 +149,20 @@ describe('AppLayout — mobile bottom bar (#447)', () => {
     expect(home.querySelector('svg')).toBeNull()
   })
 })
+
+describe('AppLayout — Sign out (#465)', () => {
+  it('leaves Sign out off the mobile header', async () => {
+    renderLayout()
+    await waitFor(() => expect(mockApi.getReturningEpisodes).toHaveBeenCalled())
+
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+  })
+
+  it('keeps it in the desktop sidebar', async () => {
+    renderLayout()
+    await waitFor(() => expect(mockApi.getReturningEpisodes).toHaveBeenCalled())
+
+    const sidebar = within(screen.getByRole('complementary', { name: 'Primary' }))
+    expect(sidebar.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
+})
