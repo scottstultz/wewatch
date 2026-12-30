@@ -141,3 +141,12 @@ describe('StatsPage (#323)', () => {
     expect(await screen.findByText('Failed to load stats.')).toBeInTheDocument()
   })
 })
+
+describe('StatsPage header (#464)', () => {
+  it('opts in to the two-column desktop header', async () => {
+    renderStats()
+
+    const heading = await screen.findByRole('heading', { level: 1 })
+    expect(heading.closest('.hero-panel')).toHaveClass('stats-hero')
+  })
+})

@@ -558,3 +558,16 @@ describe('TitleDetailPage add confirmation (#462)', () => {
     await waitFor(() => expect(screen.queryByText(/^Added The Matrix Reloaded/)).not.toBeInTheDocument())
   })
 })
+
+describe('TitleDetailPage poster size (#464)', () => {
+  it.each([
+    ['poster', 'https://image.tmdb.org/t/p/w500/matrix.jpg'],
+    ['"no poster" box', null],
+  ])('uses the large desktop size for the %s', async (_name, posterUrl) => {
+    mockApi.getTitleDetail.mockResolvedValue(makeDetail({ posterUrl }))
+    renderPage()
+
+    await screen.findByText('2h 16m')
+    expect(document.querySelector('.show-detail-poster')).toHaveClass('title-detail-poster')
+  })
+})

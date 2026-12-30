@@ -39,7 +39,7 @@ function StatsPage() {
 
   return (
     <div className="page">
-      <section className="hero-panel">
+      <section className="hero-panel stats-hero">
         <div className="hero-copy">
           <p className="section-kicker">Stats</p>
           <h1>Everything {selectedWatchlist?.name ?? 'this list'} has watched.</h1>

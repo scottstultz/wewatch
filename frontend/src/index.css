@@ -224,6 +224,7 @@ a {
 
 .hero-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -247,6 +248,17 @@ a {
 .hero-copy p:not([class]),
 .panel p:not([class]),
 .stat-label {
+  color: var(--text-muted);
+}
+
+/* Running text is hard to read across a full-width desktop panel (#464) */
+.hero-copy p:not([class]),
+.overview-text,
+.person-bio {
+  max-width: 65ch;
+}
+
+.overview-text {
   color: var(--text-muted);
 }
 
@@ -469,6 +481,7 @@ a {
   }
 
   .shell-main {
+    grid-template-rows: minmax(0, 1fr);
     min-height: calc(100vh - 48px);
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -476,24 +489,18 @@ a {
     overflow: clip;
   }
 
-  .mobile-header {
-    padding: 24px 28px 18px;
-    background: var(--surface-panel);
-  }
-
-  .sign-out-btn-mobile {
-    display: none;
-  }
-
-  .page-frame {
-    padding: 0 28px 28px;
-  }
-
+  /* The sidebar has the logo, Sign out and navigation (#464) */
+  .mobile-header,
   .mobile-nav {
     display: none;
   }
 
-  .hero-panel {
+  .page-frame {
+    padding: 28px;
+  }
+
+  /* The only page header with something to put in a second column (#464) */
+  .stats-hero {
     grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
     align-items: stretch;
   }
@@ -1132,8 +1139,7 @@ a {
   flex: none;
 }
 
-/* The header column is narrow again just above this width, and a mouse can't easily scroll
-   a row with no scrollbar */
+/* A mouse can't easily scroll a row with no scrollbar */
 @media (min-width: 1024px) {
   .library-status-tabs {
     flex-wrap: wrap;
@@ -2427,12 +2433,7 @@ div.people-row-photo {
   align-self: center;
 }
 
-/* The show page's header is kept short, so episodes start on the first screen (#457).
-   One column, since the desktop .hero-panel leaves its second one empty here. */
-.show-detail-panel {
-  grid-template-columns: minmax(0, 1fr);
-}
-
+/* The show page's header is kept short, so episodes start on the first screen (#457) */
 .show-detail-panel .show-detail-header {
   gap: 12px;
 }
@@ -2440,6 +2441,48 @@ div.people-row-photo {
 @media (max-width: 719px) {
   .show-detail-panel {
     padding: 16px;
+  }
+}
+
+/* Large posters on movie and show pages (#464). Person photos stay small: they are requested
+   at 185px wide, and would be blurry. */
+@media (min-width: 1024px) {
+  .title-detail-poster {
+    width: 200px;
+    /* Holds the space while the image loads */
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+  }
+
+  .show-detail-hero:has(> .title-detail-poster) {
+    gap: 24px;
+  }
+
+  /* On the show page "Up next" sits beside the poster too, so episodes start higher */
+  .show-detail-panel .show-detail-header:has(.title-detail-poster) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 24px;
+  }
+
+  .show-detail-panel .show-detail-hero:has(> .title-detail-poster) {
+    display: contents;
+  }
+
+  .show-detail-panel .show-detail-header:has(.title-detail-poster) > .show-detail-back-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .show-detail-panel .title-detail-poster {
+    grid-row: 2 / span 2;
+    align-self: start;
+  }
+
+  .show-detail-panel .show-detail-header:has(.title-detail-poster) > .up-next {
+    grid-column: 2;
+    align-self: start;
   }
 }
 

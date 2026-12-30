@@ -2023,6 +2023,24 @@ them, and a matching negative margin gives the space back.
 
 jsdom has no layout, so check the card position, tabs and tap areas in a real browser.
 
+## Desktop layout (#464)
+
+Desktop starts at 1024px, where the sidebar appears. Tablets and sideways phones keep the phone
+layout, since a 300px-tall poster would fill a sideways phone's screen.
+
+- **The top bar is hidden**, because the sidebar has the logo, Sign out and navigation.
+- **Page headers have one column.** Only Stats fills a second one, through `.stats-hero`.
+- **Movie and show posters are 200px wide** (`.title-detail-poster`), sharp on 2x screens because
+  they are requested at 500px. Person photos share `.show-detail-poster` but stay at 80px: they are
+  requested at 185px and would be blurry.
+- **Running text stops at 65ch**: overviews, biographies and page intros.
+- **On the show page, "Up next" sits beside the poster**, so episodes start on the first screen
+  (#457). The header becomes a grid and `.show-detail-hero` turns into `display: contents`. A show
+  with no poster keeps the phone arrangement.
+
+`desktop-layout.test.ts` checks the rules at a given width through `cssAt(width)`, since jsdom has no
+viewport to resize. It has no layout either, so check sizes and overlaps in a real browser.
+
 ## Sorting the Library (#461)
 
 A Sort menu above the cards offers Recently added, Recently updated, A–Z and Shortest. The browser
