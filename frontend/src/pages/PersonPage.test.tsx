@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import PersonPage from './PersonPage'
 import { WatchlistProvider } from '../contexts/WatchlistContext'
@@ -21,6 +21,7 @@ const mockApi = {
   getWatchlistEntries: vi.fn(),
   findOrCreateTitle: vi.fn(),
   addToWatchlist: vi.fn(),
+  updateWatchlistEntry: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -393,5 +394,25 @@ describe('PersonPage roles (#449)', () => {
     expect(screen.getByRole('combobox', { name: 'Adding to:' })).toBeInTheDocument()
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Add to watchlist' }).length).toBeGreaterThan(0)
+  })
+})
+
+describe('PersonPage add confirmation (#462)', () => {
+  it('says where a title was added, and changes it after a filter hides its card', async () => {
+    mockApi.findOrCreateTitle.mockResolvedValue(42)
+    mockApi.addToWatchlist.mockResolvedValue({ id: 9, status: 'WANT_TO_WATCH' })
+    mockApi.updateWatchlistEntry.mockResolvedValue(undefined)
+    await renderLoaded()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add to watchlist' })[0])
+    expect(await screen.findByText('Added The Matrix to My List · Want to Watch')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'TV' }))
+    expect(screen.queryByRole('link', { name: 'The Matrix' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Change status of The Matrix' })).getByRole('button', { name: 'Watched' }))
+
+    expect(await screen.findByText('Added The Matrix to My List · Watched')).toBeInTheDocument()
+    expect(mockApi.updateWatchlistEntry).toHaveBeenCalledExactlyOnceWith(1, 9, 'WATCHED')
   })
 })

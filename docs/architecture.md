@@ -2043,6 +2043,25 @@ off the screen.
 
 jsdom has no layout, so check both in a real browser.
 
+## Confirming where a title was added (#462)
+
+Adding from a title card shows "Added Dune to My List · Want to Watch" with a Change button for 6
+seconds, on Discover, person pages and "More Like This". `useTitleCardActions` returns it as `added`
+and `statusDialog`; each page renders them with `UndoSnackbar` and `StatusDialog`.
+
+- **The title is named** because two quick adds would otherwise show identical text, which a screen
+  reader may not announce again.
+- **Change opens a dialog, not the card's own picker**, since the card may have been scrolled away or
+  filtered out. The message stays while it is open, so closing it returns focus to Change.
+- **The status is read from the card's state**, so the message follows a change, a failed change or a
+  removal without extra work.
+- **The title tapped last keeps the message**, even if an earlier add finishes after it.
+- **It has its own slot in `UndoSnackbar`**, because the show page uses `offer` for #459.
+
+⚠️ **It must not outlive its list or page.** On another list, Change would send the wrong entry id, so
+it is hidden there. `TitleDetailPage` calls `dismissAdded()` when its title changes, since that page
+keeps its own status, which Change wouldn't update.
+
 ## Title cards open from links (#451)
 
 Every title on Discover, Library, Home, person pages and "More Like This" opens from a `<Link>` on

@@ -2165,6 +2165,11 @@ div.people-row-photo {
   overflow-wrap: anywhere;
 }
 
+/* Titles can be long, so keep them clear of the close button (#462) */
+.status-dialog-title {
+  padding-right: 20px;
+}
+
 .list-manage-section {
   margin-bottom: 20px;
   padding-bottom: 16px;

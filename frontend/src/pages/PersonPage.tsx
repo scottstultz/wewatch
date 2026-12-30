@@ -3,7 +3,9 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import { PersonSilhouette } from '../components/OverviewCastPanel'
+import StatusDialog from '../components/StatusDialog'
 import TitleCard, { cardKey } from '../components/TitleCard'
+import UndoSnackbar from '../components/UndoSnackbar'
 import ViewOnlyNote from '../components/ViewOnlyNote'
 import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
@@ -73,6 +75,8 @@ function PersonPage() {
     togglePicker,
     handleChangeStatus,
     handleRemove,
+    added,
+    statusDialog,
   } = useTitleCardActions(api, selectedWatchlistId)
 
   useEffect(() => {
@@ -279,6 +283,9 @@ function PersonPage() {
           </div>
         </section>
       )}
+
+      <UndoSnackbar added={added} />
+      {statusDialog && <StatusDialog {...statusDialog} />}
     </div>
   )
 }
