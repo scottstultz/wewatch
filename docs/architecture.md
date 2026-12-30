@@ -2215,3 +2215,20 @@ previous page's.
 and the rule would enlarge its title.
 
 `pageStructure.test.tsx` checks titles and heading order on every route; add new pages to it.
+
+## Google first on the sign-in page (#466)
+
+The order is Google, an "or" divider, email, then "Create one", in both sign-in and register modes.
+When Google is unavailable (#427) the divider goes and the message takes the button's place.
+
+Google draws its button after the page appears, so `.sign-in-google` keeps the page still in two ways:
+
+- **`min-height: 40px`** holds the height of Google's `large` button. Change them together.
+- **`min-width: 0` and `minmax(0, 1fr)`** stop the 240px button from widening the card on phones
+  narrower than about 354px, which re-wraps the text. It overflows into the card's padding instead.
+
+⚠️ **Keep the `buttonRef` element mounted when Google is unavailable**, or a script that loads late has
+nowhere to draw the button.
+
+If Google fails, the page shifts slightly as the divider goes. jsdom has no layout, so compare
+positions before and after the script loads in a real browser, including at 320px.

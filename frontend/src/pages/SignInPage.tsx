@@ -178,6 +178,21 @@ function SignInPage() {
           <p className="sign-in-error">Your session expired. Please sign in again.</p>
         )}
 
+        <div className="sign-in-google">
+          <div ref={buttonRef} className="sign-in-button-wrap" />
+          {googleUnavailable && (
+            <p className="sign-in-google-unavailable" role="status">
+              Google sign-in is unavailable. Use email and password instead.
+            </p>
+          )}
+        </div>
+
+        {!googleUnavailable && (
+          <div className="sign-in-divider">
+            <span>or</span>
+          </div>
+        )}
+
         {!showEmailForm ? (
           <button className="sign-in-email-btn" type="button" onClick={() => setShowEmailForm(true)}>
             Sign in with email
@@ -293,17 +308,6 @@ function SignInPage() {
             </>
           )}
         </p>
-
-        <div className="sign-in-divider">
-          <span>or continue with</span>
-        </div>
-
-        <div ref={buttonRef} className="sign-in-button-wrap" />
-        {googleUnavailable && (
-          <p className="sign-in-google-unavailable" role="status">
-            Google sign-in is unavailable. Use email and password instead.
-          </p>
-        )}
       </div>
     </div>
   )
