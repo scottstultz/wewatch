@@ -18,6 +18,7 @@ import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { useUpNext } from '../hooks/useUpNext'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { formatEpisodeCode, isFutureDate } from '../utils/episodeLabels'
 import { episodeWindow, windowStart } from '../utils/episodeWindow'
 import { formatYear } from '../utils/formatYear'
@@ -173,6 +174,9 @@ function ShowDetailPage() {
   const [error, setError] = useState<string | null>(null)
 
   const canEdit = useCanEdit(watchlistId)
+
+  const pageName = (isLoadingEntry ? null : entry?.name) ?? 'Show details'
+  usePageTitle(pageName)
 
   // ── Load entry ─────────────────────────────────────────────
 
@@ -712,6 +716,7 @@ function ShowDetailPage() {
   if (isLoadingEntry) {
     return (
       <div className="page">
+        <h1 className="visually-hidden">{pageName}</h1>
         <p className="search-status">Loading...</p>
       </div>
     )
@@ -720,6 +725,7 @@ function ShowDetailPage() {
   if (error && !entry) {
     return (
       <div className="page">
+        <h1 className="visually-hidden">{pageName}</h1>
         <p className="search-status search-status-error">{error}</p>
         <button className="show-detail-back-btn" onClick={() => navigate(libraryPath)}>
           Back to Library
@@ -795,7 +801,7 @@ function ShowDetailPage() {
               />
             )}
             <div className="show-detail-info">
-              <h2 className="show-detail-title">{entry.name}</h2>
+              <h1 className="show-detail-title">{pageName}</h1>
 
               <div className="title-detail-meta">
                 <span className="title-type-badge">TV Show</span>

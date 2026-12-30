@@ -18,7 +18,7 @@ function WhereToWatch({ providers }: { providers: WatchProvider[] | null }) {
 
   return (
     <section className="panel">
-      <h3>Where to watch</h3>
+      <h2>Where to watch</h2>
       <div className="watch-provider-list">
         {providers.map(p => (
           <span key={p.id} className="watch-provider-item">

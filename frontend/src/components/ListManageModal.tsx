@@ -130,11 +130,11 @@ function ListManageModal({
         &times;
       </button>
 
-      <h3 className="list-manage-title">{watchlist.name}</h3>
+      <h2 className="list-manage-title">{watchlist.name}</h2>
 
       {/* ── List Settings ──────────────────────────────────── */}
       <div className="list-manage-section">
-        <h4 className="list-manage-section-title">Settings</h4>
+        <h3 className="list-manage-section-title">Settings</h3>
 
         {/* Default toggle */}
         <div className="list-manage-setting-row">
@@ -185,9 +185,9 @@ function ListManageModal({
       {/* ── Members & Roles ────────────────────────────────── */}
       {isShared && (
         <div className="list-manage-section">
-          <h4 className="list-manage-section-title">
+          <h3 className="list-manage-section-title">
             Members ({watchlist.members.length})
-          </h4>
+          </h3>
 
           <ul className="member-list">
             {watchlist.members.map(member => (
@@ -275,7 +275,7 @@ function ListManageModal({
           className="list-manage-modal"
           onClose={() => setIsConfirmingDelete(false)}
         >
-          <h3 className="list-manage-title">Delete “{watchlist.name}”?</h3>
+          <h2 className="list-manage-title">Delete “{watchlist.name}”?</h2>
           <p id="list-delete-warning" className="list-delete-warning">
             Every title on this list will be permanently removed, for everyone it is shared with.
           </p>

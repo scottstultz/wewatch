@@ -148,7 +148,7 @@ function TonightDialog({ entries, watchlistId, onClose }: TonightDialogProps) {
   return (
     <Dialog label="Pick for tonight" className="flip-modal flip-modal-picker" onClose={onClose}>
       <button className="list-manage-close" onClick={onClose} aria-label="Close">×</button>
-      <h3 className="flip-title">Pick for tonight</h3>
+      <h2 className="flip-title">Pick for tonight</h2>
 
       <div className="library-tabs flip-type-toggle" role="group" aria-label="Shows or movies">
         <button

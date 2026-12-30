@@ -277,7 +277,7 @@ describe('HomePage content first (#456)', () => {
     renderHome()
 
     await screen.findByText('Returning this week')
-    expect(headings()).toEqual(['Continue watching', 'Returning this week', 'Recently added'])
+    expect(headings()).toEqual(['Home', 'Continue watching', 'Returning this week', 'Recently added'])
   })
 
   it('links each count to its Library tab', async () => {

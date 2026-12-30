@@ -386,7 +386,7 @@ function RollTheDiceModal({
 
       {phase === 'select' && (
         <>
-          <h3 className="flip-title">Roll the dice</h3>
+          <h2 className="flip-title">Roll the dice</h2>
 
           {/* The Library's genre filter, named rather than re-derived (#383). The count is
               what the *genre* filter left on this tab — both types, and deliberately stable
@@ -532,7 +532,7 @@ function RollTheDiceModal({
 
       {phase === 'reveal' && (
         <div className="flip-reveal">
-          <h3 className="flip-title">{isShuffling ? 'Rolling…' : 'You should watch'}</h3>
+          <h2 className="flip-title">{isShuffling ? 'Rolling…' : 'You should watch'}</h2>
 
           {revealEntry && (
             <div

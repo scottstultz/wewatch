@@ -10,6 +10,7 @@ import { useWatchlists } from '../contexts/WatchlistContext'
 import { useCanEdit } from '../hooks/useCanEdit'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { useUpNext } from '../hooks/useUpNext'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { formatEpisodeCode, formatUpcomingDate } from '../utils/episodeLabels'
 import { entryLink } from '../utils/titleLinks'
 import type { ReturningEpisode, WatchlistEntryResponse, WatchStatus } from '../types/api'
@@ -60,6 +61,7 @@ function TileRow({ entry, watchlistId, showStatusBadge, subtitle, children }: Ti
 }
 
 function HomePage() {
+  usePageTitle('Home')
   const api = useApi()
   const { selectedWatchlist, selectedWatchlistId } = useWatchlists()
   // "Returning this week" data (and its fault tolerance) lives in the provider now, so the nav
@@ -138,6 +140,7 @@ function HomePage() {
 
   return (
     <div className="page">
+      <h1 className="visually-hidden">Home</h1>
       {error && <p className="home-error">{error}</p>}
 
       {!error && (

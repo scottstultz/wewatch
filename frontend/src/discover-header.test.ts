@@ -27,7 +27,7 @@ describe('Discover header and shelf headings (#463)', () => {
   })
 
   it('lets the chip move to the next line whole', () => {
-    const heading = styleOf('<p class="suggestion-shelf-heading" data-target>x</p>')
+    const heading = styleOf('<h2 class="suggestion-shelf-heading" data-target>x</h2>')
     expect(heading.display).toBe('flex')
     expect(heading.flexWrap).toBe('wrap')
   })

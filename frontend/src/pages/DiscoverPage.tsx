@@ -14,6 +14,7 @@ import ViewOnlyNote from '../components/ViewOnlyNote'
 import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { UNDO_WINDOW_MS } from '../hooks/useUndoableAction'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { catalogFor } from '../utils/genreCatalog'
 import type { Genre, GenreCatalog, PersonSearchResult, ShelfKind, SuggestionShelf, TitleSearchResponse, TitleType, WatchlistEntryResponse, WatchProvider } from '../types/api'
 
@@ -129,6 +130,7 @@ function ShelfRow({ titles, cardStatus, pickingKey, canEdit, onAdd, onChangeStat
 }
 
 function DiscoverPage() {
+  usePageTitle('Discover')
   const api = useApi()
   const { watchlists, selectedWatchlistId, selectWatchlist } = useWatchlists()
   const canEdit = useCanEdit(selectedWatchlistId)
@@ -610,7 +612,7 @@ function DiscoverPage() {
       <section className="hero-panel compact-panel">
         <div className="hero-copy">
           <p className="section-kicker">Discover</p>
-          <h2>Find something to watch.</h2>
+          <h1>Find something to watch.</h1>
           <div className="library-filter-row discover-search-row">
             <div className="search-input-wrapper">
               <input
@@ -775,9 +777,9 @@ function DiscoverPage() {
             {/* Gated on the reconcile having landed once (#305) */}
             {browseSeeded && browseResults.length > 0 && (
               <>
-                <p className="suggestion-shelf-heading">
+                <h2 className="suggestion-shelf-heading">
                   {activeGenreLabel} · {medium === 'TV' ? 'TV' : 'Movies'}
-                </p>
+                </h2>
                 <div className="title-grid">
                   {browseResults.map(title => (
                     <TitleCard
@@ -834,8 +836,9 @@ function DiscoverPage() {
                 if (dedupedTitles.length === 0) return null
                 return (
                   <div key={shelf.reason} className="suggestion-shelf">
-                    <p className="suggestion-shelf-heading">
-                      {shelf.reason}
+                    <h2 className="suggestion-shelf-heading">
+                      {/* The space separates the two in the heading's name; it isn't visible */}
+                      {shelf.reason}{' '}
                       {shelf.providerFiltered && (
                         <span className="shelf-provider-chip">
                           {shelf.kind === 'BOTH_WATCH'
@@ -843,7 +846,7 @@ function DiscoverPage() {
                             : 'On your services'}
                         </span>
                       )}
-                    </p>
+                    </h2>
                     <ShelfRow
                       titles={dedupedTitles}
                       cardStatus={cardStatus}

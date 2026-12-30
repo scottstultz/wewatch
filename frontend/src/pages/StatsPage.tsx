@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { formatWatchTime } from '../utils/formatDuration'
 import type { Stats } from '../types/api'
 
 function StatsPage() {
+  usePageTitle('Stats')
   const api = useApi()
   const { selectedWatchlist } = useWatchlists()
   const [stats, setStats] = useState<Stats | null>(null)
@@ -40,7 +42,7 @@ function StatsPage() {
       <section className="hero-panel">
         <div className="hero-copy">
           <p className="section-kicker">Stats</p>
-          <h2>Everything {selectedWatchlist?.name ?? 'this list'} has watched.</h2>
+          <h1>Everything {selectedWatchlist?.name ?? 'this list'} has watched.</h1>
           {error && <p className="home-error">{error}</p>}
         </div>
         <div className="stats-grid">
@@ -67,7 +69,7 @@ function StatsPage() {
 
       <section className="stack-list">
         <article className="panel">
-          <h3>Where the time goes</h3>
+          <h2>Where the time goes</h2>
           {isLoading ? (
             <p className="panel-empty">Loading…</p>
           ) : genres.length === 0 ? (

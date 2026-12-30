@@ -9,6 +9,7 @@ import UndoSnackbar from '../components/UndoSnackbar'
 import ViewOnlyNote from '../components/ViewOnlyNote'
 import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { formatYear } from '../utils/formatYear'
 import type { PersonDetailResponse, TitleSearchResponse } from '../types/api'
 
@@ -150,6 +151,9 @@ function PersonPage() {
     return () => { cancelled = true }
   }, [api, person, selectedWatchlistId, watchlistsLoading, setCardStatus, setEntryIds])
 
+  const pageName = (error ? null : person?.name) ?? 'Person details'
+  usePageTitle(pageName)
+
   function goBack() {
     // location.key is 'default' when this page is the first in-app history
     // entry (opened directly) — there is nothing to go back to (#241).
@@ -160,6 +164,7 @@ function PersonPage() {
   if (error) {
     return (
       <div className="page">
+        <h1 className="visually-hidden">{pageName}</h1>
         <p className="search-status search-status-error">{error}</p>
         <button className="show-detail-back-btn" onClick={goBack}>
           &#8592; Back
@@ -178,6 +183,7 @@ function PersonPage() {
 
   return (
     <div className="page">
+      {!person && <h1 className="visually-hidden">{pageName}</h1>}
       <section className="hero-panel compact-panel">
         <div className="show-detail-header">
           <button className="show-detail-back-btn" onClick={goBack} aria-label="Back">
@@ -194,7 +200,7 @@ function PersonPage() {
                 </div>
               )}
               <div className="show-detail-info">
-                <h2 className="show-detail-title">{person.name}</h2>
+                <h1 className="show-detail-title">{pageName}</h1>
 
                 <div className="title-detail-meta">
                   {person.knownForDepartment && <span>{person.knownForDepartment}</span>}

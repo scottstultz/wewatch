@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { exchangeToken, registerUser } from '../services/api'
 
 type AuthMode = 'signin' | 'register'
@@ -9,6 +10,7 @@ type AuthMode = 'signin' | 'register'
 const GSI_LOAD_TIMEOUT_MS = 5000
 
 function SignInPage() {
+  usePageTitle('Sign in')
   const { token, sessionExpired, handleCredential } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
