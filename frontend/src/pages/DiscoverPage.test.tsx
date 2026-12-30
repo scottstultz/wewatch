@@ -19,6 +19,9 @@ const mockApi = {
   searchTitles: vi.fn(),
   getGenres: vi.fn(),
   browseByGenre: vi.fn(),
+  findOrCreateTitle: vi.fn(),
+  addToWatchlist: vi.fn(),
+  updateWatchlistEntry: vi.fn(),
 }
 
 vi.mock('../contexts/AuthContext', async importOriginal => ({
@@ -692,5 +695,36 @@ describe('DiscoverPage header (#463)', () => {
     await renderWithShelves()
 
     expect(searchBox()).toHaveFocus()
+  })
+})
+
+describe('DiscoverPage add confirmation (#462)', () => {
+  beforeEach(() => {
+    mockApi.findOrCreateTitle.mockResolvedValue(42)
+    mockApi.addToWatchlist.mockResolvedValue({ id: 9, status: 'WANT_TO_WATCH' })
+    mockApi.updateWatchlistEntry.mockResolvedValue(undefined)
+  })
+
+  it('says where a title was added with one tap, and changes its status', async () => {
+    await renderWithShelves()
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add to watchlist' })[0])
+    expect(await screen.findByText('Added Severance to My List · Want to Watch')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Change status of Severance' })).getByRole('button', { name: 'Watching' }))
+
+    expect(await screen.findByText('Added Severance to My List · Watching')).toBeInTheDocument()
+    expect(mockApi.updateWatchlistEntry).toHaveBeenCalledExactlyOnceWith(1, 9, 'WATCHING')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps Undo for a title just dismissed', async () => {
+    await renderWithShelves()
+    dismiss('Dark')
+    fireEvent.click(screen.getByRole('button', { name: 'Add to watchlist' }))
+
+    expect(await screen.findByText('Added Severance to My List · Want to Watch')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })
 })

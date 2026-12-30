@@ -6,6 +6,7 @@ import { useWatchlists } from '../contexts/WatchlistContext'
 import MarkUpToDialog from '../components/MarkUpToDialog'
 import OverviewCastPanel from '../components/OverviewCastPanel'
 import StatusBadge from '../components/StatusBadge'
+import StatusDialog from '../components/StatusDialog'
 import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
 import ThumbsRating from '../components/ThumbsRating'
 import TitleCard, { cardKey } from '../components/TitleCard'
@@ -154,6 +155,8 @@ function ShowDetailPage() {
     togglePicker,
     handleChangeStatus: handleCardChangeStatus,
     handleRemove,
+    added,
+    statusDialog,
   } = useTitleCardActions(api, watchlistId)
 
   const [isLoadingEntry, setIsLoadingEntry] = useState(true)
@@ -1030,7 +1033,9 @@ function ShowDetailPage() {
           actionLabel: 'Move',
           onAccept: () => void handleMoveToWatched(showName),
         } : null}
+        added={added}
       />
+      {statusDialog && <StatusDialog {...statusDialog} />}
     </div>
   )
 }

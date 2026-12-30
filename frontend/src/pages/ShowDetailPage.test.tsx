@@ -1559,3 +1559,27 @@ describe('ShowDetailPage mark watched up to here (#458)', () => {
     expect(screen.getByText('Finished Game of Thrones. Move to Watched?')).toBeInTheDocument()
   })
 })
+
+describe('ShowDetailPage add confirmation (#462)', () => {
+  it('names and changes the list in the address, not the selected one', async () => {
+    mockApi.findOrCreateTitle.mockResolvedValue(42)
+    mockApi.addToWatchlist.mockResolvedValue({ id: 9, status: 'WANT_TO_WATCH' })
+    mockApi.updateWatchlistEntry.mockResolvedValue(undefined)
+    // List 2 is selected; the page is open on list 1 through ?wl=
+    localStorage.setItem('wewatch_selected_watchlist', '2')
+    mockApi.getWatchlists.mockResolvedValue([watchlist, { ...watchlist, id: 2, name: 'Family', isDefault: false }])
+    mockApi.getRecommendations.mockResolvedValue([houseOfDragon])
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'More Like This' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to watchlist' }))
+    expect(await screen.findByText('Added House of the Dragon to My List · Want to Watch')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Change status of House of the Dragon' })).getByRole('button', { name: 'Watching' }))
+
+    expect(await screen.findByText('Added House of the Dragon to My List · Watching')).toBeInTheDocument()
+    expect(mockApi.updateWatchlistEntry).toHaveBeenCalledExactlyOnceWith(1, 9, 'WATCHING')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})

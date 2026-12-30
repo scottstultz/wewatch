@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import TitleDetailPage from './TitleDetailPage'
 import { useWatchlists, WatchlistProvider } from '../contexts/WatchlistContext'
@@ -517,5 +517,43 @@ describe('TitleDetailPage roles (#449)', () => {
     expect(await screen.findByRole('button', { name: 'Want to Watch' })).toBeEnabled()
     expect(screen.getByText('Adding to:')).toBeInTheDocument()
     expect(screen.queryByText(/You can only view this list/)).not.toBeInTheDocument()
+  })
+})
+
+describe('TitleDetailPage add confirmation (#462)', () => {
+  beforeEach(() => {
+    mockApi.findOrCreateTitle.mockResolvedValue(42)
+    mockApi.addToWatchlist.mockResolvedValue({ id: 9, status: 'WANT_TO_WATCH' })
+    mockApi.updateWatchlistEntry.mockResolvedValue(undefined)
+    mockApi.getRecommendations.mockResolvedValue([reloaded])
+  })
+
+  async function openMoreLikeThis() {
+    renderPage()
+    await screen.findByRole('heading', { name: 'The Matrix' })
+    fireEvent.click(screen.getByRole('tab', { name: 'More Like This' }))
+    return screen.findByRole('button', { name: 'Add to watchlist' })
+  }
+
+  it('says where a "More Like This" title was added, and changes its status', async () => {
+    fireEvent.click(await openMoreLikeThis())
+    expect(await screen.findByText('Added The Matrix Reloaded to My List · Want to Watch')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Change status of The Matrix Reloaded' })).getByRole('button', { name: 'Watching' }))
+
+    expect(await screen.findByText('Added The Matrix Reloaded to My List · Watching')).toBeInTheDocument()
+    expect(mockApi.updateWatchlistEntry).toHaveBeenCalledExactlyOnceWith(1, 9, 'WATCHING')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  // The page shows its own status, which Change wouldn't update
+  it('takes the message away when the added title is opened', async () => {
+    fireEvent.click(await openMoreLikeThis())
+    await screen.findByText('Added The Matrix Reloaded to My List · Want to Watch')
+
+    fireEvent.click(screen.getByRole('link', { name: 'The Matrix Reloaded' }))
+
+    await waitFor(() => expect(screen.queryByText(/^Added The Matrix Reloaded/)).not.toBeInTheDocument())
   })
 })

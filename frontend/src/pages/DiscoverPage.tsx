@@ -6,6 +6,7 @@ import GenreFilter from '../components/GenreFilter'
 import JustWatchAttribution from '../components/JustWatchAttribution'
 import { ProviderBadgeHint, ProviderSetupPointer } from '../components/ProviderBadgeNotice'
 import { PersonSilhouette } from '../components/OverviewCastPanel'
+import StatusDialog from '../components/StatusDialog'
 import UndoSnackbar from '../components/UndoSnackbar'
 import TitleCard, { cardKey } from '../components/TitleCard'
 import type { AddHandler, CardStatus, DismissHandler, OpenHandler, RemoveHandler, ToggleHandler } from '../components/TitleCard'
@@ -170,6 +171,8 @@ function DiscoverPage() {
     togglePicker,
     handleChangeStatus,
     handleRemove,
+    added,
+    statusDialog,
   } = useTitleCardActions(api, selectedWatchlistId)
   const [suggestions, setSuggestions] = useState<SuggestionShelf[]>([])
   const [suggestionsLoading, setSuggestionsLoading] = useState(false)
@@ -871,7 +874,9 @@ function DiscoverPage() {
       <UndoSnackbar
         message={undoTarget && `We won’t suggest “${undoTarget.name}” again`}
         onUndo={handleUndoDismiss}
+        added={added}
       />
+      {statusDialog && <StatusDialog {...statusDialog} />}
     </div>
   )
 }

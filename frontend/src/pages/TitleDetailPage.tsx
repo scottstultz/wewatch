@@ -3,10 +3,12 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import StatusBadge from '../components/StatusBadge'
+import StatusDialog from '../components/StatusDialog'
 import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
 import OverviewCastPanel from '../components/OverviewCastPanel'
 import ThumbsRating from '../components/ThumbsRating'
 import TitleCard, { cardKey } from '../components/TitleCard'
+import UndoSnackbar from '../components/UndoSnackbar'
 import ViewOnlyNote from '../components/ViewOnlyNote'
 import WhereToWatch from '../components/WhereToWatch'
 import { useCanEdit } from '../hooks/useCanEdit'
@@ -71,6 +73,9 @@ function TitleDetailPage() {
     togglePicker,
     handleChangeStatus: handleCardChangeStatus,
     handleRemove,
+    added,
+    statusDialog,
+    dismissAdded,
   } = useTitleCardActions(api, selectedWatchlistId)
 
   useEffect(() => {
@@ -92,6 +97,8 @@ function TitleDetailPage() {
     setRecommendations(null)
     setRecsRequested(false)
     setRecsLoading(false)
+    // Its Change wouldn't update the status this page shows for the new title (#462)
+    dismissAdded()
     window.scrollTo(0, 0)
 
     api.getTitleDetail(source, externalId, type)
@@ -110,7 +117,7 @@ function TitleDetailPage() {
       })
 
     return () => { cancelled = true }
-  }, [api, source, externalId, type])
+  }, [api, source, externalId, type, dismissAdded])
 
   // Look up whether this title is already on the selected watchlist, and seed the
   // "More Like This" grid's add/status map from the *same* fetch (#358) — one call
@@ -422,6 +429,9 @@ function TitleDetailPage() {
           </ul>
         </section>
       )}
+
+      <UndoSnackbar added={added} />
+      {statusDialog && <StatusDialog {...statusDialog} />}
     </div>
   )
 }

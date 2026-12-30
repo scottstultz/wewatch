@@ -60,4 +60,29 @@ describe('UndoSnackbar (#448)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Finished Severance.')
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
   })
+
+  it('shows an added title next to everything else (#462)', () => {
+    const onAccept = vi.fn()
+    render(
+      <UndoSnackbar
+        message="Marked S1E4 watched"
+        onUndo={vi.fn()}
+        error="Couldn’t remove Dark."
+        offer={{ message: 'Finished Severance. Move to Watched?', actionLabel: 'Move', onAccept: vi.fn() }}
+        added={{ message: 'Added Dune to My List · Want to Watch', actionLabel: 'Change', onAccept }}
+      />,
+    )
+
+    expect(screen.getByText('Added Dune to My List · Want to Watch').closest('[role="status"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Move' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+
+    const change = screen.getByRole('button', { name: 'Change' })
+    fireEvent.click(change)
+
+    expect(onAccept).toHaveBeenCalledTimes(1)
+    // Safari doesn't focus a clicked button, and the dialog it opens needs somewhere to go back to
+    expect(change).toHaveFocus()
+  })
 })
