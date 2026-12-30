@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
@@ -404,5 +404,85 @@ describe('HomePage while loading (#468)', () => {
     expect((await screen.findAllByText('Severance')).length).toBeGreaterThan(0)
     expect(document.querySelector('.placeholder')).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('HomePage "Continue watching" order (#492)', () => {
+  const progress = (overrides: Partial<EpisodeProgressSummary> = {}): EpisodeProgressSummary => ({
+    watchedCount: 1, lastWatchedSeason: 1, lastWatchedEpisode: 1, lastWatchedAt: null, nextSeason: 1, nextEpisode: 2,
+    nextEpisodeName: null, nextAirDate: '2020-01-01', nextRuntimeMinutes: null, showStatus: null, ...overrides,
+  })
+  const watchedLately = {
+    ...severanceEntry, id: 21, name: 'Watched lately', addedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    episodeProgress: progress({ lastWatchedAt: '2026-05-20T00:00:00Z' }),
+  }
+  const movedLately = {
+    ...severanceEntry, id: 22, name: 'Moved lately', addedAt: '2026-02-01T00:00:00Z', updatedAt: '2026-05-10T00:00:00Z',
+    episodeProgress: progress(),
+  }
+  const names = (panel: string) =>
+    within(screen.getByRole('heading', { name: panel }).closest('article')!)
+      .queryAllByRole('link').map(link => link.textContent)
+
+  beforeEach(() => {
+    mockApi.getWatchlistEntries.mockResolvedValue([movedLately, watchedLately])
+    mockApi.bulkMarkSeason.mockReset().mockResolvedValue(undefined)
+    mockApi.toggleEpisode.mockReset().mockResolvedValue({ watched: false })
+  })
+
+  afterEach(() => { vi.useRealTimers() })
+
+  it('puts a show watched lately before one only moved to Watching lately', async () => {
+    renderHome()
+
+    await screen.findByRole('button', { name: /Moved lately/ })
+    expect(names('Continue watching')).toEqual(['Watched lately', 'Moved lately'])
+  })
+
+  it('keeps the rows in place when an episode is marked, and when that is undone', async () => {
+    renderHome()
+    const before = ['Watched lately', 'Moved lately']
+
+    // The most recent activity is now the second row's, and it has nothing left to watch
+    mockApi.getWatchlistEntry.mockResolvedValue({
+      ...movedLately, episodeProgress: progress({ lastWatchedAt: '2026-06-01T00:00:00Z', nextSeason: null, nextEpisode: null }),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark watched: Moved lately S1E2' }))
+    expect(await screen.findByText('All caught up')).toBeInTheDocument()
+    expect(names('Continue watching')).toEqual(before)
+
+    mockApi.getWatchlistEntry.mockResolvedValue(movedLately)
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('button', { name: 'Mark watched: Moved lately S1E2' })).toBeInTheDocument()
+    expect(names('Continue watching')).toEqual(before)
+  })
+
+  it('keeps the rows in place when an episode airs while the page is open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 1, 23, 59) })
+    mockApi.getWatchlistEntries.mockResolvedValue([
+      movedLately,
+      { ...watchedLately, episodeProgress: progress({ lastWatchedAt: '2026-05-20T00:00:00Z', nextAirDate: '2026-06-02' }) },
+    ])
+    renderHome()
+    await screen.findByText('Airs Jun 2, 2026')
+    expect(names('Continue watching')).toEqual(['Moved lately', 'Watched lately'])
+
+    vi.setSystemTime(new Date(2026, 5, 2, 0, 1))
+    fireEvent.click(screen.getByRole('button', { name: 'Pick for tonight' }))
+
+    // Rendered again: the episode counts as aired now
+    expect(await screen.findByRole('button', { name: 'Mark watched: Watched lately S1E2' })).toBeInTheDocument()
+    expect(names('Continue watching')).toEqual(['Moved lately', 'Watched lately'])
+  })
+
+  it('leaves the order of the other panels alone', async () => {
+    const returningFor = (entryId: number, episodeNumber: number) => ({ ...severanceReturning, entryId, episodeNumber })
+    mockApi.getReturningEpisodes.mockResolvedValue([returningFor(22, 1), returningFor(21, 2)])
+    renderHome()
+
+    await screen.findByRole('heading', { name: 'Returning this week' })
+    await screen.findByRole('button', { name: /Moved lately/ })
+    expect(names('Returning this week')).toEqual(['Moved lately', 'Watched lately'])
+    expect(names('Recently added')).toEqual(['Moved lately', 'Watched lately'])
   })
 })
