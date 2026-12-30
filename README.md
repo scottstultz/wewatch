@@ -50,7 +50,7 @@ TMDB caching, and the suggestion pipeline.
 - Email + password registration and sign-in (BCrypt)
 - Provider-agnostic self-issued JWT (HS256, 24-hour expiry) with sliding session refresh
 - Email allowlist restricts registration to approved users
-- Sign-out from sidebar (desktop) and header (mobile); graceful sign-out on expiry,
+- Sign-out from Profile, and from the sidebar on desktop; graceful sign-out on expiry,
   resilient to mobile tab freeze/restore
 
 ### TMDB Metadata Cache

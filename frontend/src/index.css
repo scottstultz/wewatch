@@ -174,18 +174,23 @@ a {
   justify-content: space-between;
 }
 
-.sign-out-btn-mobile {
-  font-size: 0.875rem;
-  padding: 6px 12px;
+/* On Profile, and in the desktop sidebar */
+.sign-out-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
   border-radius: 8px;
   color: var(--text-muted);
   background: none;
   border: 1px solid var(--border-control);
+  font-size: 0.9375rem;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
 
-.sign-out-btn-mobile:hover {
+.sign-out-btn:hover {
   color: var(--text-strong);
   border-color: var(--border-strong);
 }
@@ -459,25 +464,9 @@ a {
     white-space: nowrap;
   }
 
-  .sign-out-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 40px;
-    padding: 0 14px;
-    border-radius: 8px;
-    color: var(--text-muted);
-    background: none;
-    border: 1px solid var(--border-control);
-    font-size: 0.9375rem;
-    cursor: pointer;
+  .sidebar-user .sign-out-btn {
     width: 100%;
-    transition: color 0.15s, border-color 0.15s;
-  }
-
-  .sign-out-btn:hover {
-    color: var(--text-strong);
-    border-color: var(--border-strong);
+    min-height: 40px;
   }
 
   .shell-main {
@@ -515,7 +504,6 @@ a {
 /* One look for the main action everywhere; each class adds only its size. */
 .sign-in-submit,
 .genre-filter-apply,
-.settings-save-btn,
 .watchlist-create-btn,
 .flip-go-btn {
   border: none;
@@ -530,7 +518,6 @@ a {
 @media (hover: hover) {
   .sign-in-submit:hover:not(:disabled),
   .genre-filter-apply:hover:not(:disabled),
-  .settings-save-btn:hover:not(:disabled),
   .watchlist-create-btn:hover:not(:disabled),
   .flip-go-btn:hover:not(:disabled) {
     background: var(--accent-hover);
@@ -539,7 +526,6 @@ a {
 
 .sign-in-submit:disabled,
 .genre-filter-apply:disabled,
-.settings-save-btn:disabled,
 .watchlist-create-btn:disabled,
 .flip-go-btn:disabled {
   opacity: 0.5;
@@ -3486,6 +3472,30 @@ div.people-row-photo {
   color: var(--text-soft);
 }
 
+/* Account section on the Profile page (#465) */
+.account-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.account-details {
+  min-width: 0;
+}
+
+.account-name {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.account-email {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 /* Streaming-service settings on the Profile page */
 .settings-field-row {
   display: flex;
@@ -3556,23 +3566,6 @@ div.people-row-photo {
 
 .provider-show-all-btn:hover {
   color: var(--text);
-}
-
-.settings-save-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.settings-save-btn {
-  padding: 8px 22px;
-  font-size: 0.875rem;
-}
-
-.settings-save-note {
-  font-size: 0.8125rem;
-  color: var(--success);
 }
 
 /* ── Stats page (#323) ──────────────────────────────────────────────────── */

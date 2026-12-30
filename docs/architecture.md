@@ -1882,6 +1882,29 @@ every `watched_at`, the latest of which decides the season the show page opens o
 Discover's "Not interested" shares only the `UndoSnackbar` component. It still saves at once,
 because its undo is a real endpoint (#268).
 
+## Saving streaming choices (#465)
+
+Profile has no Save button. `hooks/useAutosave.ts` sends the country and services 800 ms after the
+last change, and at once on unmount, `pagehide` or when the app is hidden. "Saving…", "Saved" and a
+failure with "Try again" show in `UndoSnackbar`, so they stay in view wherever the page is scrolled.
+Sign out sits in the Account section above, and in the desktop sidebar.
+
+- **Saves go one at a time.** `updateStreamingSettings` queues each behind the last, in module scope
+  because the client is replaced when the token rotates. An older save can't land on a newer one, and
+  reads wait for the queue as they do for held writes (#448).
+- **Changing country waits for its services.** Shared services stay selected, the message names the
+  ones removed, and Undo restores the old country and services. If the list fails or is empty, the
+  old country stays: treating empty as "offers nothing" would remove every service.
+- **Only services the country offers are saved.** Others have no button, so nobody could see them.
+
+⚠️ **Load the settings once.** The effect depends on `api`, which a token refresh replaces. Loading
+again would overwrite choices that aren't saved yet.
+
+⚠️ **Any other change must withdraw the country Undo**, or it would discard that change too.
+
+Known gaps: a save that fails after leaving Profile is not reported, and closing the app while one
+save is running and another is queued can lose the second.
+
 ## Up next (#455)
 
 Home's "Continue watching" and the top of the show page show the next episode with "Mark watched".
@@ -2135,7 +2158,7 @@ Every color in `index.css` comes from a token in the `:root` block at the top, a
 `-soft` is a tinted fill and `-medium` the stronger one, for hover and the current page. Labels that
 can't be pressed, such as section labels and "Movie", are grey so the accent keeps its meaning.
 
-The five solid primary buttons share one rule. A new one joins that selector list and sets only its
+The four solid primary buttons share one rule. A new one joins that selector list and sets only its
 size. Secondary actions, including "Add" and "Mark watched", are outlined with a tint.
 
 `color-tokens.test.ts` fails on a raw color, an unused token, or a rule for a class the app doesn't

@@ -64,7 +64,7 @@ describe('one accent (#467)', () => {
     return getComputedStyle(document.querySelector('[data-target]')!)
   }
 
-  const PRIMARY = ['sign-in-submit', 'genre-filter-apply', 'settings-save-btn', 'watchlist-create-btn', 'flip-go-btn']
+  const PRIMARY = ['sign-in-submit', 'genre-filter-apply', 'watchlist-create-btn', 'flip-go-btn']
 
   it.each(PRIMARY)('gives .%s the primary button look', className => {
     const style = styleOf(`<button class="${className}" data-target>x</button>`)
@@ -139,7 +139,7 @@ describe('one accent (#467)', () => {
     },
   )
 
-  it.each(['discover-round-btn-added', 'settings-save-note', 'title-status-badge title-status-badge-watching'])(
+  it.each(['discover-round-btn-added', 'title-status-badge title-status-badge-watching'])(
     'keeps green for .%s',
     className => {
       expect(styleOf(`<span class="${className}" data-target>x</span>`).color).toBe(GREEN)
