@@ -13,7 +13,7 @@ const IN_FLOW = [
   'watchlist-manage-btn',
   'watchlist-dropdown-trigger',
   'show-detail-back-btn',
-  'discover-round-btn-add',
+  'discover-add-btn',
   'discover-added-chip',
   'discover-status-option',
   'title-action-btn',
@@ -23,8 +23,9 @@ const IN_FLOW = [
   'up-next-btn',
   'episode-up-to-btn',
   'provider-setup-pointer-dismiss',
+  'title-dismiss-btn',
 ]
-const PINNED = ['title-dismiss-btn', 'search-clear-btn', 'list-manage-close']
+const PINNED = ['search-clear-btn', 'list-manage-close']
 
 describe('44px tap areas (#452)', () => {
   let tapAreaSelectors: string[] = []

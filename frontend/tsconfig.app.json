@@ -34,6 +34,7 @@
     "src/tsconfig.test.ts",
     "src/text-colors.test.ts",
     "src/tap-targets.test.ts",
-    "src/library-header.test.ts"
+    "src/library-header.test.ts",
+    "src/discover-header.test.ts"
   ]
 }

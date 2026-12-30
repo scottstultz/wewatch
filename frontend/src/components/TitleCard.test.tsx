@@ -150,3 +150,36 @@ describe('TitleCard opens from a real link (#451)', () => {
     Object.values(calls).forEach(fn => expect(fn).toHaveBeenCalledOnce())
   })
 })
+
+describe('TitleCard says what its actions do (#463)', () => {
+  const dismissButton = () => screen.queryByRole('button', { name: 'Not interested in The Matrix' })
+
+  it('labels the add button in words', () => {
+    renderCard(null)
+
+    expect(screen.getByRole('button', { name: 'Add to watchlist' })).toHaveTextContent(/^Add$/)
+  })
+
+  it('offers a retry in words after a failure, still beside "Not interested"', () => {
+    renderCard(null, { status: 'error', onDismiss: () => {} })
+
+    expect(screen.getByRole('button', { name: 'Retry adding to watchlist' })).toHaveTextContent(/^Retry$/)
+    expect(dismissButton()).toBeInTheDocument()
+  })
+
+  it.each([true, false])('shows the words "Not interested" (can edit: %s)', canEdit => {
+    renderCard(null, { canEdit, onDismiss: () => {} })
+
+    expect(dismissButton()).toHaveTextContent(/^Not interested$/)
+  })
+
+  it.each([
+    ['added', { status: 'WANT_TO_WATCH' }],
+    ['having its status picked', { status: 'WANT_TO_WATCH', isPicking: true }],
+    ['on a view-only list', { status: 'WANT_TO_WATCH', canEdit: false }],
+  ] as [string, Partial<ComponentProps<typeof TitleCard>>][])('drops "Not interested" once the title is %s', (_state, props) => {
+    renderCard(null, { onDismiss: () => {}, ...props })
+
+    expect(dismissButton()).not.toBeInTheDocument()
+  })
+})

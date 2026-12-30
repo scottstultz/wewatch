@@ -704,7 +704,12 @@ a {
   min-width: 0;
 }
 
+/* Wraps between the text and its chip, never inside the chip (#463) */
 .suggestion-shelf-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -1373,33 +1378,27 @@ div.people-row-photo {
   margin-top: 6px;
 }
 
-/* ── Suggestion tile dismiss ("Not interested", #268) ─────── */
+/* ── Suggestion tile dismiss ("Not interested", #268, #463) ── */
 
+/* No border, so "Add" beside it reads as the main action. The two fit a 160px card with
+   about 4px to spare. */
 .title-dismiss-btn {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
+  min-height: 36px;
   padding: 0;
   border: none;
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.75);
-  color: #e2e8f0;
-  font-size: 13px;
-  line-height: 1;
+  background: none;
+  color: #cbd5e1;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s, transform 0.1s;
 }
 
-.title-dismiss-btn:hover {
-  background: rgba(15, 23, 42, 0.95);
-  color: #f8fafc;
-  transform: scale(1.1);
+@media (hover: hover) {
+  .title-dismiss-btn:hover {
+    color: #f8fafc;
+    text-decoration: underline;
+  }
 }
 
 /* ── Thumbs rating (#273) ─────────────────────────────────── */
@@ -1529,8 +1528,12 @@ div.people-row-photo {
 
 .discover-action-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  /* The row gap keeps the 44px tap areas (#452) apart when the row wraps */
+  gap: 12px 8px;
+  /* As tall as the status that replaces "Add", so a card doesn't change height */
+  min-height: 36px;
   margin-top: 6px;
 }
 
@@ -1546,31 +1549,39 @@ div.people-row-photo {
   transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
 
-.discover-round-btn-add {
-  border: 2px solid rgba(52, 211, 153, 0.6);
-  background: transparent;
-  color: #34d399;
-  cursor: pointer;
-}
-
-.discover-round-btn-add:hover:not(:disabled) {
+/* "Add" on a title card (#463) */
+.discover-add-btn {
+  min-width: 46px;
+  padding: 5px 10px;
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  border-radius: 999px;
   background: rgba(52, 211, 153, 0.15);
-  border-color: #34d399;
-  transform: scale(1.08);
+  color: #34d399;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.discover-round-btn-add:disabled {
+.discover-add-btn:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.28);
+  border-color: #34d399;
+}
+
+.discover-add-btn:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.discover-round-btn-error {
+.discover-add-btn-error {
   border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(248, 113, 113, 0.12);
   color: #f87171;
 }
 
-.discover-round-btn-error:hover:not(:disabled) {
-  background: rgba(248, 113, 113, 0.12);
+.discover-add-btn-error:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.22);
   border-color: #f87171;
 }
 
@@ -3364,8 +3375,7 @@ div.people-row-photo {
 
 /* ── Watch providers (#270) ───────────────────────────────── */
 
-/* Availability badges over the poster on suggestion tiles; the dismiss button
-   (#268) owns the top-right corner, badges take the top-left */
+/* Availability badges over the poster on suggestion tiles */
 .title-card .provider-badge-row {
   position: absolute;
   top: 6px;
@@ -3384,7 +3394,7 @@ div.people-row-photo {
 
 /* "On your services" chip next to a provider-filtered shelf heading */
 .shelf-provider-chip {
-  margin-left: 8px;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 0.6875rem;
@@ -3393,7 +3403,6 @@ div.people-row-photo {
   text-transform: none;
   background: rgba(52, 211, 153, 0.15);
   color: #34d399;
-  vertical-align: middle;
 }
 
 /* Where-to-watch list on the title detail page */
@@ -3675,6 +3684,12 @@ div.people-row-photo {
   }
 }
 
+.genre-filter-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .genre-filter-trigger[aria-expanded='true'] {
   border-color: rgba(125, 211, 252, 0.5);
   color: #f1f5f9;
@@ -3811,17 +3826,28 @@ div.people-row-photo {
 
 /* ── Genre browsing on Discover (#384) ──────────────────────────────────── */
 
-/* The medium switch moved inside the panel (#398), so the row holds only the
-   Genres trigger — pushed to the right edge, where .genre-filter-panel anchors
-   itself (right: 0) so the panel can't run off a narrow viewport. */
-.discover-filter-row {
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 12px;
+/* Search and Genres share a row (#463). The trigger states the scope ("TV • 3 Genres"), so
+   it gives way before the search box does and cuts a long name off with "…". */
+.discover-search-row {
+  /* A grid item: without this a long genre name makes the panel wider than the screen */
+  min-width: 0;
+}
+
+.discover-search-row .search-input-wrapper {
+  flex: 1 0 8.5rem;
+}
+
+.discover-search-row .genre-filter {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.discover-search-row .genre-filter-trigger {
+  max-width: 100%;
 }
 
 /* "TV • Comedy + Drama" above the search grid whenever a genre selection scopes
-   the search (#398) — the one place besides the placeholder and the empty state
+   the search (#398) — the one place besides the Genres button and the empty state
    that names the scope. */
 .discover-scope-line {
   color: #94a3b8;
@@ -3880,7 +3906,7 @@ div.people-row-photo {
 .watchlist-manage-btn,
 .watchlist-dropdown-trigger,
 .show-detail-back-btn,
-.discover-round-btn-add,
+.discover-add-btn,
 .discover-added-chip,
 .discover-status-option,
 .title-action-btn,
@@ -3889,17 +3915,18 @@ div.people-row-photo {
 .bulk-season-btn,
 .up-next-btn,
 .episode-up-to-btn,
-.provider-setup-pointer-dismiss {
+.provider-setup-pointer-dismiss,
+.title-dismiss-btn {
   position: relative;
 }
 
-/* The last three are pinned to a corner with position: absolute, so they stay out of the
+/* The last two are pinned to a corner with position: absolute, so they stay out of the
    rule above. */
 .thumb-btn::after,
 .watchlist-manage-btn::after,
 .watchlist-dropdown-trigger::after,
 .show-detail-back-btn::after,
-.discover-round-btn-add::after,
+.discover-add-btn::after,
 .discover-added-chip::after,
 .discover-status-option::after,
 .title-action-btn::after,
@@ -3919,10 +3946,4 @@ div.people-row-photo {
   width: max(100%, 44px);
   height: max(100%, 44px);
   transform: translate(-50%, -50%);
-}
-
-/* The card clips whatever passes its edge, so this one grows inward from the corner */
-.title-dismiss-btn::after {
-  top: calc(50% + 3px);
-  left: calc(50% - 3px);
 }

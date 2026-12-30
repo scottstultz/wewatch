@@ -162,7 +162,7 @@ function GenreFilter({ options, selected, onApply, medium, mediumOptions }: Genr
         aria-expanded={isOpen}
         aria-haspopup="true"
       >
-        {triggerLabel} <span aria-hidden="true">&#9662;</span>
+        <span className="genre-filter-label">{triggerLabel}</span> <span aria-hidden="true">&#9662;</span>
         {!showMediums && selected.length > 0 && (
           <span className="nav-badge" aria-label={`${selected.length} selected`}>
             {selected.length}

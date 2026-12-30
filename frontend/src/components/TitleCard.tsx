@@ -47,18 +47,19 @@ function TitleCard({ title, status, isPicking, canEdit, onAdd, onChangeStatus, o
     .filter((p): p is WatchProvider => p != null)
     .slice(0, 3)
   const year = formatYear(title.releaseDate)
+  // In words, since an icon alone didn't say what it does (#463). Only offered while the
+  // title isn't on the list: once it is, its status takes the space.
+  const dismissButton = onDismiss && (
+    <button
+      className="title-dismiss-btn"
+      onClick={() => onDismiss(title)}
+      aria-label={`Not interested in ${title.name}`}
+    >
+      Not interested
+    </button>
+  )
   return (
     <article className="title-card title-card-clickable">
-      {onDismiss && (
-        <button
-          className="title-dismiss-btn"
-          onClick={() => onDismiss(title)}
-          aria-label={`Not interested in ${title.name}`}
-          title="Not interested"
-        >
-          ✕
-        </button>
-      )}
       {title.posterUrl ? (
         <img className="title-poster" src={title.posterUrl} alt={title.name} loading="lazy" />
       ) : (
@@ -94,7 +95,9 @@ function TitleCard({ title, status, isPicking, canEdit, onAdd, onChangeStatus, o
           <p className="title-role">{title.character}</p>
         )}
         {!canEdit ? (
-          addedStatus && <StatusBadge status={addedStatus} />
+          addedStatus
+            ? <StatusBadge status={addedStatus} />
+            : dismissButton && <div className="discover-action-row">{dismissButton}</div>
         ) : addedStatus ? (
           isPicking ? (
             <StatusPicker
@@ -117,20 +120,17 @@ function TitleCard({ title, status, isPicking, canEdit, onAdd, onChangeStatus, o
         ) : (
           <div className="discover-action-row">
             <button
-              className={`discover-round-btn discover-round-btn-add${status === 'error' ? ' discover-round-btn-error' : ''}`}
+              className={`discover-add-btn${status === 'error' ? ' discover-add-btn-error' : ''}`}
               disabled={status === 'loading'}
               onClick={() => onAdd(title, 'WANT_TO_WATCH')}
               aria-label={status === 'error' ? 'Retry adding to watchlist' : 'Add to watchlist'}
             >
-              {status === 'loading' ? '…' : (
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path d="M7 1v12M1 7h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-                </svg>
-              )}
+              {status === 'loading' ? '…' : status === 'error' ? 'Retry' : 'Add'}
             </button>
             {status === 'error' && (
-              <span className="discover-added-label discover-error-label">Failed — tap to retry</span>
+              <span className="discover-added-label discover-error-label">Failed</span>
             )}
+            {dismissButton}
           </div>
         )}
       </div>

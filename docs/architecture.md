@@ -1752,7 +1752,7 @@ not a validation rule (`type=TV&genres=10749` returns TV rows, verified live).
 
 ### Frontend
 
-`DiscoverPage` gains the `GenreFilter` from #382 in a `.discover-filter-row`. As #384 shipped, the
+`DiscoverPage` gains the `GenreFilter` from #382 (now beside the search box, #463). As #384 shipped, the
 medium was a second pair of Movies/TV pills sitting beside it, reusing `.library-tab`; **#398 folded
 that switch into the picker** — see "The medium moved into the picker" below. State lives in the URL
 (`?q=`, `?genres=`, `?medium=`) so back-navigation and refresh restore it (#241). Three traps:
@@ -2023,6 +2023,26 @@ them, and a matching negative margin gives the space back.
 
 jsdom has no layout, so check the card position, tabs and tap areas in a real browser.
 
+## Discover header and card actions (#463)
+
+On a phone, search and Genres share a row, and each title card names its actions in words: "Add"
+on every card, plus "Not interested" on Discover's suggestions.
+
+- **"Not interested" has no border**, so "Add" reads as the main action. An icon was rejected: none
+  is widely understood for this, and red already means that adding failed.
+- **It shows only while the title isn't on the list.** After that, the status takes its space.
+- **Search isn't focused on touch devices** (`pointer: coarse`), where focus can open the keyboard
+  over the suggestions, as on sign-in (#430).
+- **A long genre label is cut off with "…"** before the search box gets too narrow for its prompt.
+
+⚠️ **"Add" and "Not interested" fit a 160px card with about 4px to spare.** Longer wording or wider
+padding wraps the row and makes the card taller.
+
+⚠️ **Keep `min-width: 0` on `.discover-search-row`**, or a long genre label pushes the Genres button
+off the screen.
+
+jsdom has no layout, so check both in a real browser.
+
 ## Title cards open from links (#451)
 
 Every title on Discover, Library, Home, person pages and "More Like This" opens from a `<Link>` on
@@ -2057,8 +2077,8 @@ That is why the thumbs, card action rows and status options are spaced wider tha
 ⚠️ **A control pinned with `position: absolute` must stay out of the `position: relative` list**, or
 it drops out of its corner.
 
-⚠️ **A clipping parent cuts the tap area off.** `.title-dismiss-btn` sits at a card's edge, so its
-area is shifted inward.
+⚠️ **A clipping parent cuts the tap area off**, as a card or a scrolling row does, so leave room
+inside it.
 
 ⚠️ **Dim text by color, not `opacity`**, which lowers contrast too. Disabled controls are exempt.
 
