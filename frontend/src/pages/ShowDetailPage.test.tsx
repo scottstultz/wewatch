@@ -1584,3 +1584,12 @@ describe('ShowDetailPage add confirmation (#462)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
+
+describe('ShowDetailPage poster size (#464)', () => {
+  it('uses the large desktop size', async () => {
+    mockApi.getWatchlistEntries.mockResolvedValue([{ ...entry, posterUrl: 'https://image.tmdb.org/t/p/w500/got.jpg' }])
+    renderPage()
+
+    expect(await screen.findByRole('img', { name: 'Game of Thrones' })).toHaveClass('title-detail-poster')
+  })
+})

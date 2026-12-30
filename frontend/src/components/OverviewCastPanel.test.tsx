@@ -109,3 +109,11 @@ describe('OverviewCastPanel', () => {
     expect(screen.getByText('Drama')).toBeInTheDocument()
   })
 })
+
+describe('OverviewCastPanel line length (#464)', () => {
+  it('marks the overview as running text', () => {
+    render(<OverviewCastPanel overview="A hacker learns the truth." cast={CAST} />)
+
+    expect(screen.getByText('A hacker learns the truth.')).toHaveClass('overview-text')
+  })
+})

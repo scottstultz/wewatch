@@ -37,6 +37,7 @@
     "src/library-header.test.ts",
     "src/discover-header.test.ts",
     "src/heading-styles.test.ts",
+    "src/desktop-layout.test.ts",
     "src/color-tokens.test.ts",
     "src/test/stylesheet.ts"
   ]

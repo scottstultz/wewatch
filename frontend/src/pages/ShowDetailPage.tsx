@@ -795,7 +795,7 @@ function ShowDetailPage() {
           <div className="show-detail-hero">
             {entry.posterUrl && (
               <img
-                className="show-detail-poster"
+                className="show-detail-poster title-detail-poster"
                 src={entry.posterUrl}
                 alt={entry.name ?? undefined}
               />

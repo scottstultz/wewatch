@@ -85,7 +85,7 @@ function OverviewCastPanel({ overview, cast, details, moreLikeThis, onShowMoreLi
 
       {activeTab === 'overview' && (
         <>
-          {overview && <p>{overview}</p>}
+          {overview && <p className="overview-text">{overview}</p>}
           {details}
         </>
       )}

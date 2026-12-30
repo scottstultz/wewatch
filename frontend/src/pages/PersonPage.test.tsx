@@ -416,3 +416,11 @@ describe('PersonPage add confirmation (#462)', () => {
     expect(mockApi.updateWatchlistEntry).toHaveBeenCalledExactlyOnceWith(1, 9, 'WATCHED')
   })
 })
+
+describe('PersonPage photo size (#464)', () => {
+  it('stays small, since the photo is only 185px wide', async () => {
+    await renderLoaded()
+
+    expect(document.querySelector('.show-detail-poster')).not.toHaveClass('title-detail-poster')
+  })
+})

@@ -32,3 +32,28 @@ export function resolveTokens(css: string): string {
 
 /** index.css with its tokens filled in, for loading into jsdom. */
 export const css = resolveTokens(rawCss)
+
+/**
+ * index.css as it applies at a viewport width (#464): width queries that match are unwrapped
+ * where they stand, so the cascade order holds, and the others are dropped. Media queries
+ * about anything else, such as hover, are left as they are.
+ */
+export function cssAt(width: number): string {
+  let out = ''
+  let rest = css
+  for (;;) {
+    const at = rest.search(/@media \((?:min|max)-width: \d+px\) \{/)
+    if (at < 0) return out + rest
+    const open = rest.indexOf('{', at)
+    let end = open + 1
+    for (let depth = 1; depth > 0; end++) {
+      if (end >= rest.length) throw new Error('Unclosed @media in index.css')
+      if (rest[end] === '{') depth++
+      if (rest[end] === '}') depth--
+    }
+    const [, bound, px] = rest.slice(at, open).match(/(min|max)-width: (\d+)px/)!
+    const applies = bound === 'min' ? width >= Number(px) : width <= Number(px)
+    out += rest.slice(0, at) + (applies ? rest.slice(open + 1, end - 1) : '')
+    rest = rest.slice(end)
+  }
+}

@@ -296,9 +296,9 @@ function TitleDetailPage() {
 
           <div className="show-detail-hero">
             {posterUrl ? (
-              <img className="show-detail-poster" src={posterUrl} alt={name} />
+              <img className="show-detail-poster title-detail-poster" src={posterUrl} alt={name} />
             ) : (
-              <div className="show-detail-poster title-poster-empty" />
+              <div className="show-detail-poster title-detail-poster title-poster-empty" />
             )}
             <div className="show-detail-info">
               {displayType && (
