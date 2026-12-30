@@ -862,6 +862,97 @@ a {
   outline-offset: 2px;
 }
 
+/* ── Loading placeholders (#468) ──────────────────────────── */
+
+/* components/Placeholders.tsx uses the content's own classes for size; these draw the shapes */
+.placeholder {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .placeholder {
+    animation: placeholder-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes placeholder-pulse {
+  50% { opacity: 0.5; }
+}
+
+.placeholder-box {
+  background: var(--surface-tint);
+}
+
+/* Its line is as tall as the text it stands for. Scaling draws a thinner bar without
+   changing that. */
+.placeholder-text {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 6px;
+  background: var(--surface-track);
+  transform: scaleY(0.6);
+}
+
+/* Grey, since a colored one would look ready to press */
+.placeholder .up-next-btn,
+.placeholder .title-detail-trailer,
+.placeholder .title-status-badge {
+  border-color: var(--border);
+  background: var(--surface-tint);
+}
+
+.placeholder-poster {
+  aspect-ratio: 2 / 3;
+}
+
+.placeholder-info {
+  flex: 1;
+}
+
+.placeholder-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.placeholder-add {
+  width: 46px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.placeholder-status {
+  width: 104px;
+  height: 36px;
+  border-radius: 18px;
+}
+
+.placeholder-tonight {
+  min-width: 154px;
+}
+
+/* The season menu, and the buttons below it */
+.placeholder-season {
+  width: 140px;
+  height: 39px;
+  border-radius: 8px;
+}
+
+.placeholder-bulk {
+  width: 200px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+/* Only the visible cards; a row that scrolls could take keyboard focus */
+.placeholder .suggestion-shelf-row {
+  overflow: hidden;
+}
+
+.placeholder .shelf-arrow {
+  visibility: hidden;
+}
+
 /* ── Title detail page ────────────────────────────────────── */
 
 .title-detail-meta {

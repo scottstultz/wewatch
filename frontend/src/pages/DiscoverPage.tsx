@@ -6,6 +6,8 @@ import GenreFilter from '../components/GenreFilter'
 import JustWatchAttribution from '../components/JustWatchAttribution'
 import { ProviderBadgeHint, ProviderSetupPointer } from '../components/ProviderBadgeNotice'
 import { PersonSilhouette } from '../components/OverviewCastPanel'
+import LoadingStatus from '../components/LoadingStatus'
+import { PosterGridPlaceholder, ShelfPlaceholder, TextPlaceholder } from '../components/Placeholders'
 import StatusDialog from '../components/StatusDialog'
 import UndoSnackbar from '../components/UndoSnackbar'
 import TitleCard, { cardKey } from '../components/TitleCard'
@@ -132,7 +134,7 @@ function ShelfRow({ titles, cardStatus, pickingKey, canEdit, onAdd, onChangeStat
 function DiscoverPage() {
   usePageTitle('Discover')
   const api = useApi()
-  const { watchlists, selectedWatchlistId, selectWatchlist } = useWatchlists()
+  const { watchlists, selectedWatchlistId, selectWatchlist, isLoading: watchlistsLoading } = useWatchlists()
   const canEdit = useCanEdit(selectedWatchlistId)
   const navigationType = useNavigationType()
   // Search query lives in the URL (?q=) so back-navigation and refresh restore it
@@ -177,7 +179,9 @@ function DiscoverPage() {
     statusDialog,
   } = useTitleCardActions(api, selectedWatchlistId)
   const [suggestions, setSuggestions] = useState<SuggestionShelf[]>([])
-  const [suggestionsLoading, setSuggestionsLoading] = useState(false)
+  // True until suggestions have loaded, also while another mode is showing, so the
+  // placeholders are there from the first render (#468)
+  const [suggestionsLoading, setSuggestionsLoading] = useState(true)
   // ── Genre browsing (#384) ──
   const [genreCatalog, setGenreCatalog] = useState<GenreCatalog | null>(null)
   // Whether the catalog call has settled either way. Which mode the page is in
@@ -320,6 +324,21 @@ function DiscoverPage() {
   // whether this is browse mode. Hold the shelves rather than fetch them to throw away.
   const genresPending = !catalogSettled && urlGenreIds.length > 0
 
+  // ── What is loading (#468) ──
+  // Nothing ever loads without a list, so its placeholders must not stay up
+  const canLoad = watchlistsLoading || selectedWatchlistId !== null
+  // From the first letter, so the page isn't blank until the search starts. After that the
+  // previous results stay until new ones arrive.
+  const searchPending = canLoad && hasQuery && (isLoading || (!searched && !error))
+  const browsePending = canLoad && !hasQuery && (genresPending || (browseMode && !browseSeeded && !browseError))
+  const suggestionsPending = canLoad && suggestionsLoading
+    && !hasQuery && !browseMode && !crossMediumOnly && !genresPending
+  const loadingLabel = searchPending
+    ? 'Searching…'
+    : suggestionsPending
+      ? 'Loading suggestions…'
+      : activeGenreLabel ? `Finding ${activeGenreLabel}…` : 'Loading…'
+
   // Seeds cardStatus/entryIds for a set of freshly-fetched titles from the
   // watchlist's entries (#305). Shared by the first browse page and each appended one.
   const seedCardState = useCallback((
@@ -422,6 +441,7 @@ function DiscoverPage() {
     // compute and record impressions that sink those titles tomorrow (#264).
     if (query.trim() || !selectedWatchlistId || browseMode || crossMediumOnly || genresPending) {
       setSuggestions([])
+      setSuggestionsLoading(true)
       return
     }
 
@@ -609,6 +629,10 @@ function DiscoverPage() {
 
   return (
     <div className="page">
+      <LoadingStatus
+        loading={searchPending || browsePending || suggestionsPending}
+        label={loadingLabel}
+      />
       <section className="hero-panel compact-panel">
         <div className="hero-copy">
           <p className="section-kicker">Discover</p>
@@ -693,9 +717,9 @@ function DiscoverPage() {
                 <button className="link-button" onClick={clearGenres}>Search everything</button>
               </p>
             )}
-            {isLoading && <p className="search-status">Searching…</p>}
+            {searchPending && people.length === 0 && visibleResults.length === 0 && <PosterGridPlaceholder />}
             {error && <p className="search-status search-status-error">{error}</p>}
-            {!isLoading && searched && results.length === 0 && people.length === 0
+            {!searchPending && searched && results.length === 0 && people.length === 0
               && activeGenreIds.length === 0 && (
               <p className="search-status">No results for &ldquo;{query}&rdquo;.</p>
             )}
@@ -703,7 +727,7 @@ function DiscoverPage() {
                 to read as "no matches", not as a broken page. The escape hatch lives
                 in the scope line above — not duplicated here as a second identically
                 labelled button. */}
-            {!isLoading && searched && visibleResults.length === 0 && activeGenreIds.length > 0 && (
+            {!searchPending && searched && visibleResults.length === 0 && activeGenreIds.length > 0 && (
               <p className="search-status">
                 No {mediumNoun} results for &ldquo;{query}&rdquo; in {activeGenreLabel}.
               </p>
@@ -762,10 +786,16 @@ function DiscoverPage() {
           </p>
         )}
 
+        {browsePending && (
+          <>
+            <p className="suggestion-shelf-heading"><TextPlaceholder width="140px" /></p>
+            <PosterGridPlaceholder />
+          </>
+        )}
+
         {/* Genre browse (#384): the taste-ranked feed for the selected genres */}
         {browseMode && (
           <>
-            {browseLoading && <p className="search-status">Finding {activeGenreLabel}…</p>}
             {browseError && <p className="search-status search-status-error">{browseError}</p>}
             {!browseLoading && browseSeeded && browseResults.length === 0 && (
               <p className="search-status">
@@ -820,7 +850,7 @@ function DiscoverPage() {
         {/* Suggestion shelves (when the query is empty and no genres are selected) */}
         {!query.trim() && !browseMode && !crossMediumOnly && !genresPending && (
           <>
-            {suggestionsLoading && <p className="search-status">Loading suggestions…</p>}
+            {suggestionsPending && [0, 1, 2].map(i => <ShelfPlaceholder key={i} />)}
             {!suggestionsLoading && (() => {
               const sorted = [...suggestions].sort(
                 (a, b) => (SHELF_KIND_ORDER[a.kind] ?? 6) - (SHELF_KIND_ORDER[b.kind] ?? 6)

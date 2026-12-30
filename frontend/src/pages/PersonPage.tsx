@@ -3,6 +3,8 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import { PersonSilhouette } from '../components/OverviewCastPanel'
+import LoadingStatus from '../components/LoadingStatus'
+import { FilmographyControlsPlaceholder, HeaderPlaceholder, PosterGridPlaceholder } from '../components/Placeholders'
 import StatusDialog from '../components/StatusDialog'
 import TitleCard, { cardKey } from '../components/TitleCard'
 import UndoSnackbar from '../components/UndoSnackbar'
@@ -183,6 +185,7 @@ function PersonPage() {
 
   return (
     <div className="page">
+      <LoadingStatus loading={isLoading || (person !== null && !seeded)} />
       {!person && <h1 className="visually-hidden">{pageName}</h1>}
       <section className="hero-panel compact-panel">
         <div className="show-detail-header">
@@ -190,6 +193,7 @@ function PersonPage() {
             &#8592; Back
           </button>
 
+          {!person && <HeaderPlaceholder kind="person" picker={watchlists.length > 1} />}
           {person && (
             <div className="show-detail-hero">
               {person.profileUrl ? (
@@ -232,7 +236,12 @@ function PersonPage() {
         </div>
       </section>
 
-      {(isLoading || (person && !seeded)) && <p className="search-status">Loading…</p>}
+      {(isLoading || (person && !seeded)) && (
+        <section className="stack-list">
+          <FilmographyControlsPlaceholder />
+          <PosterGridPlaceholder />
+        </section>
+      )}
 
       {seeded && credits.length === 0 && (
         <p className="search-status">No credits to show for {person?.name}.</p>

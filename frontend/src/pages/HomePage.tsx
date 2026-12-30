@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { STATUS_LABELS } from '../components/StatusPicker'
+import LoadingStatus from '../components/LoadingStatus'
+import { BoxPlaceholder, TitleRowsPlaceholder } from '../components/Placeholders'
 import TonightDialog from '../components/TonightDialog'
 import UndoSnackbar from '../components/UndoSnackbar'
 import UpNext from '../components/UpNext'
@@ -140,6 +142,7 @@ function HomePage() {
 
   return (
     <div className="page">
+      <LoadingStatus loading={isLoading} />
       <h1 className="visually-hidden">Home</h1>
       {error && <p className="home-error">{error}</p>}
 
@@ -147,7 +150,7 @@ function HomePage() {
         <article className="panel">
           <h2>Continue watching</h2>
           {isLoading ? (
-            <p className="panel-empty">Loading…</p>
+            <TitleRowsPlaceholder large />
           ) : entries.length === 0 ? (
             <p className="panel-empty">
               Your list is empty. <Link className="tonight-link" to="/discover">Find something in Discover</Link>
@@ -172,6 +175,7 @@ function HomePage() {
         </article>
       )}
 
+      {isLoading && <BoxPlaceholder className="placeholder-tonight tonight-open-btn" />}
       {hasEntries && (
         <button
           className="flip-go-btn tonight-open-btn"
@@ -191,7 +195,7 @@ function HomePage() {
         ))}
       </nav>
 
-      {(returningRows.length > 0 || hasEntries) && (
+      {(returningRows.length > 0 || hasEntries || isLoading) && (
         <section className="content-grid home-grid">
           {/* No empty state: an empty "Returning this week" is noise on the landing page. */}
           {returningRows.length > 0 && (
@@ -210,14 +214,18 @@ function HomePage() {
             </article>
           )}
 
-          {hasEntries && (
+          {(hasEntries || isLoading) && (
             <article className="panel">
               <h2>Recently added</h2>
-              <ul className="title-row-list">
-                {recentlyAdded.map(entry => (
-                  <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId} showStatusBadge />
-                ))}
-              </ul>
+              {isLoading ? (
+                <TitleRowsPlaceholder />
+              ) : (
+                <ul className="title-row-list">
+                  {recentlyAdded.map(entry => (
+                    <TileRow key={entry.id} entry={entry} watchlistId={selectedWatchlistId} showStatusBadge />
+                  ))}
+                </ul>
+              )}
             </article>
           )}
         </section>

@@ -5,6 +5,8 @@ import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
 import MarkUpToDialog from '../components/MarkUpToDialog'
 import OverviewCastPanel from '../components/OverviewCastPanel'
+import LoadingStatus from '../components/LoadingStatus'
+import { BoxPlaceholder, EpisodesPlaceholder, HeaderPlaceholder, PanelPlaceholder, PosterGridPlaceholder, TextPlaceholder, UpNextPlaceholder } from '../components/Placeholders'
 import StatusBadge from '../components/StatusBadge'
 import StatusDialog from '../components/StatusDialog'
 import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
@@ -165,7 +167,10 @@ function ShowDetailPage() {
 
   const [isLoadingEntry, setIsLoadingEntry] = useState(true)
   const [isLoadingSeasons, setIsLoadingSeasons] = useState(false)
-  const [isLoadingEpisodes, setIsLoadingEpisodes] = useState(false)
+  // What the episode list was loaded for. Comparing it with what is selected leaves no gap
+  // between choosing a season and starting to load it (#468)
+  const [episodesFor, setEpisodesFor] = useState<{ entry: WatchlistEntryResponse; season: number } | null>(null)
+  const [detailFailed, setDetailFailed] = useState(false)
   const [togglingEpisodes, setTogglingEpisodes] = useState<Set<string>>(new Set())
   const [isBulkMarking, setIsBulkMarking] = useState(false)
   // The episode whose "Mark watched up to here" dialog is open (#458)
@@ -174,6 +179,11 @@ function ShowDetailPage() {
   const [error, setError] = useState<string | null>(null)
 
   const canEdit = useCanEdit(watchlistId)
+
+  const isLoadingEpisodes = entry !== null && activeSeason !== null
+    && (episodesFor?.entry !== entry || episodesFor.season !== activeSeason)
+  const isLoadingDetail = !detail && !detailFailed
+  const isLoadingRecs = recsRequested && recommendations === null
 
   const pageName = (isLoadingEntry ? null : entry?.name) ?? 'Show details'
   usePageTitle(pageName)
@@ -220,6 +230,8 @@ function ShowDetailPage() {
         setDetailsFirst(found.status === 'WANT_TO_WATCH' && !found.episodeProgress?.watchedCount)
         // A show that isn't started needs its seasons first; see the effect that loads them
         if (found.episodeProgress) loadUpNext([found])
+        // Along with the entry, or "No season data" would show for a moment
+        setIsLoadingSeasons(true)
         setIsLoadingEntry(false)
       })
       .catch(() => {
@@ -241,7 +253,7 @@ function ShowDetailPage() {
 
     api.getTitleDetail(entry.externalSource, entry.externalId, 'TV')
       .then(data => { if (!cancelled) setDetail(data) })
-      .catch(() => { /* leave the header un-enriched */ })
+      .catch(() => { if (!cancelled) setDetailFailed(true) /* leave the header un-enriched */ })
 
     return () => { cancelled = true }
   }, [api, entry])
@@ -272,7 +284,7 @@ function ShowDetailPage() {
   // lazy tab can't hide without a non-lazy probe (#358).
   function renderMoreLikeThis() {
     if (!seeded || recsLoading || recommendations === null) {
-      return <p className="search-status">Loading…</p>
+      return <PosterGridPlaceholder />
     }
     if (recommendations.length === 0) {
       return <p className="search-status">No similar titles to show.</p>
@@ -347,7 +359,8 @@ function ShowDetailPage() {
   useEffect(() => {
     if (!entry || activeSeason == null || !watchlistId) return
     let cancelled = false
-    setIsLoadingEpisodes(true)
+    // Choosing another season and coming back before it loads would match the old answer
+    setEpisodesFor(null)
 
     Promise.all([
       api.getSeasonDetail(entry.titleId, activeSeason),
@@ -368,7 +381,7 @@ function ShowDetailPage() {
       .catch(() => {
         if (!cancelled) setError('Failed to load episodes.')
       })
-      .finally(() => { if (!cancelled) setIsLoadingEpisodes(false) })
+      .finally(() => { if (!cancelled) setEpisodesFor({ entry, season: activeSeason }) })
 
     return () => { cancelled = true }
   }, [api, entry, activeSeason, watchlistId])
@@ -713,11 +726,43 @@ function ShowDetailPage() {
 
   // ── Render ─────────────────────────────────────────────────
 
+  const backButton = (
+    <button
+      className="show-detail-back-btn"
+      onClick={() => navigate(libraryPath)}
+      aria-label="Back to Library"
+    >
+      &#8592; Library
+    </button>
+  )
+
+  const bulkPlaceholder = <BoxPlaceholder className="placeholder-bulk" />
+
+  // Before the seasons are known, so with a long one's rows
+  const seasonPlaceholder = (
+    <>
+      <div className="season-selector-wrapper"><BoxPlaceholder className="placeholder-season" /></div>
+      <div className="bulk-season-actions">{bulkPlaceholder}</div>
+      <EpisodesPlaceholder total={10} />
+    </>
+  )
+
   if (isLoadingEntry) {
     return (
       <div className="page">
+        {/* The keys keep these the same elements in the loaded page: loading is announced once,
+            and the back button keeps its focus or a tap that is under way */}
+        <LoadingStatus key="loading" loading />
         <h1 className="visually-hidden">{pageName}</h1>
-        <p className="search-status">Loading...</p>
+        <section key="header" className="hero-panel compact-panel show-detail-panel">
+          <div className="show-detail-header">
+            {backButton}
+            <HeaderPlaceholder kind="show" />
+            <UpNextPlaceholder />
+          </div>
+        </section>
+        {seasonPlaceholder}
+        <PanelPlaceholder />
       </div>
     )
   }
@@ -744,6 +789,7 @@ function ShowDetailPage() {
   const details = (
     <>
       {/* Overview / Cast / More Like This */}
+      {isLoadingDetail && <PanelPlaceholder />}
       {detail && (
         <OverviewCastPanel
           overview={detail.overview}
@@ -781,16 +827,15 @@ function ShowDetailPage() {
 
   return (
     <div className="page">
+      <LoadingStatus
+        key="loading"
+        loading={isLoadingSeasons || isLoadingEpisodes || isLoadingDetail || isLoadingRecs}
+      />
+
       {/* Header */}
-      <section className="hero-panel compact-panel show-detail-panel">
+      <section key="header" className="hero-panel compact-panel show-detail-panel">
         <div className="show-detail-header">
-          <button
-            className="show-detail-back-btn"
-            onClick={() => navigate(libraryPath)}
-            aria-label="Back to Library"
-          >
-            &#8592; Library
-          </button>
+          {backButton}
 
           <div className="show-detail-hero">
             {entry.posterUrl && (
@@ -805,6 +850,7 @@ function ShowDetailPage() {
 
               <div className="title-detail-meta">
                 <span className="title-type-badge">TV Show</span>
+                {isLoadingDetail && ['32px', '60px', '36px'].map(width => <TextPlaceholder key={width} width={width} />)}
                 {detail && (<>
                   {formatYear(detail.releaseDate) && <span>{formatYear(detail.releaseDate)}</span>}
                   {detail.status && <span>{detail.status}</span>}
@@ -847,6 +893,11 @@ function ShowDetailPage() {
                 <p className="discover-added-label discover-error-label" role="alert">{statusError}</p>
               )}
 
+              {isLoadingSeasons && (
+                <div className="show-detail-progress-section">
+                  <span className="show-detail-progress-text"><TextPlaceholder width="160px" /></span>
+                </div>
+              )}
               {!isLoadingSeasons && totalEpisodes > 0 && (
                 <div className="show-detail-progress-section">
                   <div className="show-detail-progress">
@@ -863,6 +914,8 @@ function ShowDetailPage() {
             </div>
           </div>
 
+          {/* It loads on its own, and may turn out to have nothing to show */}
+          {!upNext[entry.id] && (isLoadingSeasons || isLoadingEpisodes) && <UpNextPlaceholder />}
           <UpNext
             state={upNext[entry.id]}
             showName={entry.name}
@@ -878,7 +931,7 @@ function ShowDetailPage() {
 
       {/* Season tabs */}
       {isLoadingSeasons ? (
-        <p className="search-status">Loading seasons...</p>
+        seasonPlaceholder
       ) : seasons.length > 0 ? (
         <>
           <div className="season-selector-wrapper">
@@ -907,6 +960,7 @@ function ShowDetailPage() {
           {/* Bulk actions */}
           {canEdit && activeSeasonData && (
             <div className="bulk-season-actions">
+              {isLoadingEpisodes && bulkPlaceholder}
               {!isLoadingEpisodes && canMarkSeasonWatched && (
                 // Disabled while Undo shows: it can land right where "Mark all
                 // unwatched" was, and a double tap would replace the original dates
@@ -937,7 +991,7 @@ function ShowDetailPage() {
 
           {/* Episode list */}
           {isLoadingEpisodes ? (
-            <p className="search-status">Loading episodes...</p>
+            <EpisodesPlaceholder total={activeSeasonData?.episodeCount ?? 0} showAll={showAllEpisodes} />
           ) : (
             <section
               className="episode-list"
