@@ -47,6 +47,10 @@ public record WatchlistEntryResponse(
 	@Schema(description = "Which of the caller's own configured streaming services carry this title "
 		+ "(#392). Empty — never null — when the title isn't cached yet, its cached row belongs to "
 		+ "the other medium, or the caller has no streaming services configured.")
-	List<Integer> providerIds
+	List<Integer> providerIds,
+	@Schema(description = "How long the next sitting takes, in minutes (#461): a movie's own runtime, or "
+		+ "the runtime of a show's next episode (its first, if unstarted). Null when unknown, or when "
+		+ "a show has no next episode.")
+	Integer runtimeMinutes
 ) {
 }

@@ -61,8 +61,11 @@ function ShowDetailPage() {
 
   const watchlistId = Number(searchParams.get('wl')) || selectedWatchlistId
   const entryId = Number(entryIdParam)
-  const libraryTab = searchParams.get('status')
-  const libraryPath = libraryTab ? `/library?status=${libraryTab}` : '/library'
+  // Everything but the list is Library's own view: tab, genres and sort (#461)
+  const libraryParams = new URLSearchParams(searchParams)
+  libraryParams.delete('wl')
+  const librarySearch = libraryParams.toString()
+  const libraryPath = librarySearch ? `/library?${librarySearch}` : '/library'
 
   // ── State ──────────────────────────────────────────────────
 

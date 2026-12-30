@@ -15,7 +15,7 @@ const mockApi = {
 const api = mockApi as unknown as ApiClient
 
 const summary = (nextEpisode: number | null, showStatus: string | null = null): EpisodeProgressSummary => ({
-  watchedCount: 3, lastWatchedSeason: 1, lastWatchedEpisode: 3,
+  watchedCount: 3, lastWatchedSeason: 1, lastWatchedEpisode: 3, lastWatchedAt: null,
   nextSeason: nextEpisode && 1, nextEpisode, nextEpisodeName: nextEpisode && `Episode ${nextEpisode}`,
   nextAirDate: nextEpisode ? '2020-01-01' : null, nextRuntimeMinutes: null, showStatus,
 } as EpisodeProgressSummary)

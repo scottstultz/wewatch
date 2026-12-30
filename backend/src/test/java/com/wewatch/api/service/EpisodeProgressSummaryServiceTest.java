@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,8 @@ class EpisodeProgressSummaryServiceTest {
 	@InjectMocks
 	private EpisodeProgressSummaryService service;
 
+	private static final Instant WATCHED_AT = Instant.parse("2026-12-20T21:30:00Z");
+
 	// Projection stubs are lenient: not every test reads every getter
 	private static EpisodeProgressCounts counts(Long entryId, long total, long watched) {
 		EpisodeProgressCounts c = mock(EpisodeProgressCounts.class);
@@ -55,6 +58,7 @@ class EpisodeProgressSummaryServiceTest {
 		lenient().when(lw.getEntryId()).thenReturn(entryId);
 		lenient().when(lw.getSeasonNumber()).thenReturn(season);
 		lenient().when(lw.getEpisodeNumber()).thenReturn(episode);
+		lenient().when(lw.getWatchedAt()).thenReturn(WATCHED_AT);
 		return lw;
 	}
 
@@ -113,6 +117,7 @@ class EpisodeProgressSummaryServiceTest {
 		assertThat(summary.watchedCount()).isEqualTo(8);
 		assertThat(summary.lastWatchedSeason()).isEqualTo(2);
 		assertThat(summary.lastWatchedEpisode()).isEqualTo(5);
+		assertThat(summary.lastWatchedAt()).isEqualTo(WATCHED_AT);
 		assertThat(summary.nextSeason()).isEqualTo(2);
 		assertThat(summary.nextEpisode()).isEqualTo(6);
 		assertThat(summary.nextEpisodeName()).isEqualTo("Blackwater");
@@ -149,6 +154,7 @@ class EpisodeProgressSummaryServiceTest {
 		EpisodeProgressSummary summary = result.get(5L);
 		assertThat(summary.lastWatchedSeason()).isNull();
 		assertThat(summary.lastWatchedEpisode()).isNull();
+		assertThat(summary.lastWatchedAt()).isNull();
 		assertThat(summary.nextAirDate()).isNull();
 		assertThat(summary.nextRuntimeMinutes()).isNull();
 	}
@@ -177,6 +183,7 @@ class EpisodeProgressSummaryServiceTest {
 
 		assertThat(result.get(5L).showStatus()).isEqualTo("Ended");
 		assertThat(result.get(5L).watchedCount()).isEqualTo(73);
+		assertThat(result.get(5L).lastWatchedAt()).isEqualTo(WATCHED_AT);
 	}
 
 	@Test
@@ -228,5 +235,29 @@ class EpisodeProgressSummaryServiceTest {
 		assertThat(result.get(6L).showStatus()).isNull();
 		assertThat(result.get(6L).nextSeason()).isEqualTo(2);
 		assertThat(result.get(6L).nextEpisode()).isEqualTo(1);
+	}
+
+	// ── runtimes for shows that haven't been started (#461) ──
+
+	@Test
+	void nextRuntimesOffersTheNextEpisodeOfEachShow() {
+		NextEpisode pilot = nextEpisode(5L, 1, 1, "Pilot", null, 58);
+		when(episodeProgressRepository.findNextUnwatchedEpisodeByEntryIds(List.of(5L, 6L))).thenReturn(List.of(pilot));
+
+		assertThat(service.nextRuntimes(List.of(5L, 6L))).containsOnly(Map.entry(5L, 58));
+	}
+
+	@Test
+	void nextRuntimesLeavesOutAnUnknownRuntime() {
+		NextEpisode unknown = nextEpisode(5L, 1, 1, "Pilot", null, null);
+		when(episodeProgressRepository.findNextUnwatchedEpisodeByEntryIds(List.of(5L))).thenReturn(List.of(unknown));
+
+		assertThat(service.nextRuntimes(List.of(5L))).isEmpty();
+	}
+
+	@Test
+	void nextRuntimesSkipsTheQueryForNoEntries() {
+		assertThat(service.nextRuntimes(List.of())).isEmpty();
+		verify(episodeProgressRepository, never()).findNextUnwatchedEpisodeByEntryIds(any());
 	}
 }

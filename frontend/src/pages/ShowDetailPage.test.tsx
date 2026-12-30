@@ -80,6 +80,7 @@ const entry: WatchlistEntryResponse = {
   myRating: null,
   genreIds: [],
   providerIds: [],
+  runtimeMinutes: null,
 }
 
 // The overview is load-bearing: without it (and with no cast) More Like This
@@ -618,7 +619,7 @@ describe('ShowDetailPage up next (#455)', () => {
     return {
       ...entry,
       episodeProgress: {
-        watchedCount: watched.size, lastWatchedSeason: 1, lastWatchedEpisode: last,
+        watchedCount: watched.size, lastWatchedSeason: 1, lastWatchedEpisode: last, lastWatchedAt: null,
         nextSeason: next && 1, nextEpisode: next, nextEpisodeName: next ? `Episode ${next}` : null,
         nextAirDate: next ? '2020-01-01' : null, nextRuntimeMinutes: null, showStatus: null,
       },
@@ -842,7 +843,7 @@ describe('ShowDetailPage episodes first (#457)', () => {
     const EPISODES_FIRST = ['episodes', 'overview', 'where to watch']
     const DETAILS_FIRST = ['overview', 'where to watch', 'episodes']
     const started = {
-      watchedCount: 1, lastWatchedSeason: 1, lastWatchedEpisode: 1, nextSeason: 1, nextEpisode: 2,
+      watchedCount: 1, lastWatchedSeason: 1, lastWatchedEpisode: 1, lastWatchedAt: null, nextSeason: 1, nextEpisode: 2,
       nextEpisodeName: 'Episode 2', nextAirDate: AIRED, nextRuntimeMinutes: null, showStatus: null,
     }
 
@@ -1053,7 +1054,7 @@ describe('ShowDetailPage finished shows (#459)', () => {
     return {
       ...base,
       episodeProgress: {
-        watchedCount: watched.size, lastWatchedSeason: 1, lastWatchedEpisode: last,
+        watchedCount: watched.size, lastWatchedSeason: 1, lastWatchedEpisode: last, lastWatchedAt: null,
         nextSeason: next && 1, nextEpisode: next, nextEpisodeName: null, nextAirDate: next ? '2020-01-01' : null,
         nextRuntimeMinutes: null, showStatus: next ? null : 'Ended',
       },
@@ -1239,7 +1240,7 @@ describe('ShowDetailPage mark watched up to here (#458)', () => {
       ...entry,
       status,
       episodeProgress: {
-        watchedCount: watched.size, lastWatchedSeason: s, lastWatchedEpisode: e,
+        watchedCount: watched.size, lastWatchedSeason: s, lastWatchedEpisode: e, lastWatchedAt: null,
         nextSeason: next && next[0], nextEpisode: next && next[1], nextEpisodeName: null,
         nextAirDate: next ? '2020-01-01' : null, nextRuntimeMinutes: null, showStatus: next ? null : 'Ended',
       },

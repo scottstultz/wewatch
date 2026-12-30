@@ -140,7 +140,8 @@ public class TmdbCacheService {
 			TmdbTitleCache row = cacheById.get(TmdbCacheKey.of(title));
 			byTitleId.put(title.getId(), new TitleCacheIds(
 				genreIdsOf(row),
-				providerIdsOf(row, providerContext)));
+				providerIdsOf(row, providerContext),
+				row != null ? row.getRuntimeMinutes() : null));
 		}
 		return byTitleId;
 	}
@@ -157,9 +158,10 @@ public class TmdbCacheService {
 		return ctx.streamableOn(row);
 	}
 
-	// Bundles genre and provider ids from one cache read (#392) — see cacheIdsByTitleId.
-	public record TitleCacheIds(List<Integer> genreIds, List<Integer> providerIds) {
-		public static final TitleCacheIds EMPTY = new TitleCacheIds(List.of(), List.of());
+	// Bundles genre and provider ids from one cache read (#392) — see cacheIdsByTitleId. The
+	// runtime comes along from the same row (#461); it is null for a show or when not known.
+	public record TitleCacheIds(List<Integer> genreIds, List<Integer> providerIds, Integer runtimeMinutes) {
+		public static final TitleCacheIds EMPTY = new TitleCacheIds(List.of(), List.of(), null);
 	}
 
 	@Async

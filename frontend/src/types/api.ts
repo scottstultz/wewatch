@@ -108,6 +108,8 @@ export interface EpisodeProgressSummary {
   watchedCount: number
   lastWatchedSeason: number | null
   lastWatchedEpisode: number | null
+  // Watching an episode does not change the entry's updatedAt, so recent activity needs both (#461)
+  lastWatchedAt: string | null
   nextSeason: number | null
   nextEpisode: number | null
   nextEpisodeName: string | null
@@ -141,6 +143,8 @@ export interface WatchlistEntryResponse {
   // the same title cache read as genreIds. Always an array — empty, never absent, when the
   // title isn't cached yet or the caller has no services configured.
   providerIds: number[]
+  // A movie's length, or a show's next episode's (#461). Null when unknown or caught up.
+  runtimeMinutes: number | null
 }
 
 // ── Returning this week (#321) ──────────────────────────────

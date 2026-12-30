@@ -1,5 +1,6 @@
 package com.wewatch.api.controller;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -352,8 +353,8 @@ class WatchlistEntryControllerTest {
 			.thenReturn(new PageImpl<>(List.of(matrix, thrones)));
 		when(tmdbCacheService.cacheIdsByTitleId(any(), any(), any()))
 			.thenReturn(Map.of(
-				20L, new TmdbCacheService.TitleCacheIds(List.of(28, 878), List.of(8)),
-				21L, new TmdbCacheService.TitleCacheIds(List.of(10765), List.of(1899))));
+				20L, new TmdbCacheService.TitleCacheIds(List.of(28, 878), List.of(8), null),
+				21L, new TmdbCacheService.TitleCacheIds(List.of(10765), List.of(1899), null)));
 
 		mockMvc.perform(get("/api/watchlists/10/entries").with(asUser(TEST_USER)))
 			.andExpect(status().isOk())
@@ -367,6 +368,61 @@ class WatchlistEntryControllerTest {
 			.andExpect(jsonPath("$.content[1].providerIds[0]").value(1899));
 
 		verify(tmdbCacheService, times(1)).cacheIdsByTitleId(any(), any(), any());
+	}
+
+	// #461: what "Shortest" in the Library sorts by. A movie's own length, or a show's next episode.
+	@Test
+	void getWatchlistEntriesCarryRuntimes() throws Exception {
+		Instant at = Instant.parse("2026-04-28T12:00:00Z");
+		Title started = show(21L);
+		Title unstarted = show(22L);
+		Title caughtUp = show(23L);
+		Title zeroLength = new Title(24L, "24", "TMDB", TitleType.MOVIE, "Movie 24", null, null, null, Instant.EPOCH, Instant.EPOCH);
+
+		when(titleService.findByIds(any())).thenReturn(
+			Map.of(20L, TEST_TITLE, 21L, started, 22L, unstarted, 23L, caughtUp, 24L, zeroLength));
+		when(watchlistEntryService.findByFilters(eq(10L), isNull(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
+			new WatchlistEntry(1L, 10L, 20L, WatchStatus.WATCHING, at, at, at, null),
+			new WatchlistEntry(2L, 10L, 21L, WatchStatus.WATCHING, at, at, at, null),
+			new WatchlistEntry(3L, 10L, 22L, WatchStatus.WANT_TO_WATCH, at, at, null, null),
+			new WatchlistEntry(4L, 10L, 23L, WatchStatus.WATCHING, at, at, at, null),
+			new WatchlistEntry(5L, 10L, 24L, WatchStatus.WATCHING, at, at, at, null))));
+		when(tmdbCacheService.cacheIdsByTitleId(any(), any(), any())).thenReturn(Map.of(
+			20L, new TmdbCacheService.TitleCacheIds(List.of(), List.of(), 136),
+			24L, new TmdbCacheService.TitleCacheIds(List.of(), List.of(), 0)));
+		when(episodeProgressSummaryService.buildSummaries(any())).thenReturn(Map.of(
+			2L, new EpisodeProgressSummary(3, 1, 3, 1, 4, "Four", null, 47, null, at),
+			4L, new EpisodeProgressSummary(9, 1, 9, null, null, null, null, null, "Ended", at)));
+		when(episodeProgressSummaryService.nextRuntimes(any())).thenReturn(Map.of(3L, 58));
+
+		mockMvc.perform(get("/api/watchlists/10/entries").with(asUser(TEST_USER)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.content[0].runtimeMinutes").value(136))
+			.andExpect(jsonPath("$.content[1].runtimeMinutes").value(47))
+			.andExpect(jsonPath("$.content[1].episodeProgress.lastWatchedAt").value("2026-04-28T12:00:00Z"))
+			.andExpect(jsonPath("$.content[2].runtimeMinutes").value(58))
+			.andExpect(jsonPath("$.content[3].runtimeMinutes").value(nullValue()))
+			.andExpect(jsonPath("$.content[4].runtimeMinutes").value(nullValue()));
+
+		// Only the show without progress costs the extra query
+		verify(episodeProgressSummaryService, times(1)).nextRuntimes(List.of(3L));
+	}
+
+	@Test
+	void getWatchlistEntryCarriesTheRuntimeOfAnUnstartedShow() throws Exception {
+		Instant at = Instant.parse("2026-04-28T12:00:00Z");
+		when(watchlistEntryService.findById(10L, 3L)).thenReturn(
+			new WatchlistEntry(3L, 10L, 22L, WatchStatus.WANT_TO_WATCH, at, at, null, null));
+		when(titleService.findById(22L)).thenReturn(show(22L));
+		when(episodeProgressSummaryService.nextRuntimes(List.of(3L))).thenReturn(Map.of(3L, 58));
+
+		mockMvc.perform(get("/api/watchlists/10/entries/3").with(asUser(TEST_USER)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.runtimeMinutes").value(58));
+	}
+
+	private static Title show(Long id) {
+		return new Title(id, id.toString(), "TMDB", TitleType.TV, "Show " + id, null, null, null, Instant.EPOCH, Instant.EPOCH);
 	}
 
 	@Test
@@ -674,7 +730,7 @@ class WatchlistEntryControllerTest {
 		when(titleService.findByIds(any())).thenReturn(Map.of(30L, TV_TITLE));
 		when(episodeProgressSummaryService.buildSummaries(Map.of(5L, "1399")))
 			.thenReturn(Map.of(5L, new EpisodeProgressSummary(
-				8, 2, 5, null, null, null, null, null, null
+				8, 2, 5, null, null, null, null, null, null, null
 			)));
 
 		mockMvc.perform(get("/api/watchlists/10/entries").with(asUser(TEST_USER)))
@@ -700,7 +756,7 @@ class WatchlistEntryControllerTest {
 		when(episodeProgressSummaryService.buildSummaries(Map.of(5L, "1399")))
 			.thenReturn(Map.of(5L, new EpisodeProgressSummary(
 				10, 1, 10, 2, 1, "The North Remembers",
-				LocalDate.parse("2012-04-01"), 57, null
+				LocalDate.parse("2012-04-01"), 57, null, null
 			)));
 
 		mockMvc.perform(get("/api/watchlists/10/entries").with(asUser(TEST_USER)))
@@ -723,7 +779,7 @@ class WatchlistEntryControllerTest {
 		when(titleService.findByIds(any())).thenReturn(Map.of(30L, TV_TITLE));
 		when(episodeProgressSummaryService.buildSummaries(Map.of(5L, "1399")))
 			.thenReturn(Map.of(5L, new EpisodeProgressSummary(
-				3, 1, 3, 1, 4, "Episode 4", null, 45, null
+				3, 1, 3, 1, 4, "Episode 4", null, 45, null, null
 			)));
 
 		mockMvc.perform(get("/api/watchlists/10/entries").with(asUser(TEST_USER)))
@@ -747,7 +803,7 @@ class WatchlistEntryControllerTest {
 		when(titleService.findByIds(any())).thenReturn(Map.of(30L, TV_TITLE));
 		when(episodeProgressSummaryService.buildSummaries(Map.of(5L, "1399")))
 			.thenReturn(Map.of(5L, new EpisodeProgressSummary(
-				73, 8, 6, null, null, null, null, null, "Ended"
+				73, 8, 6, null, null, null, null, null, "Ended", null
 			)));
 
 		mockMvc.perform(get("/api/watchlists/10/entries").with(asUser(TEST_USER)))

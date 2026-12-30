@@ -35,6 +35,7 @@ function makeEntry(id: number, name: string, type: TitleType): WatchlistEntryRes
     myRating: null,
     genreIds: [],
     providerIds: [],
+    runtimeMinutes: null,
   }
 }
 

@@ -15,7 +15,7 @@ function entry(id: number, name: string, overrides: Partial<WatchlistEntryRespon
     id, watchlistId: 1, addedByUserId: 1, titleId: id, externalId: String(id), externalSource: 'tmdb',
     name, type: 'TV', posterUrl: null, status: 'WATCHING',
     addedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', startedAt: null, completedAt: null,
-    episodeProgress: null, myRating: null, genreIds: [], providerIds: [], ...overrides,
+    episodeProgress: null, myRating: null, genreIds: [], providerIds: [], runtimeMinutes: null, ...overrides,
   }
 }
 

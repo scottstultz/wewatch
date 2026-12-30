@@ -258,7 +258,7 @@ function TitleDetailPage() {
   const runtime = formatRuntime(detail?.runtimeMinutes)
 
   function goBack() {
-    if (fromLibrary) navigate(`/library?status=${fromLibrary}`)
+    if (fromLibrary) navigate(`/library?${fromLibrary}`)
     // location.key is 'default' when this page is the first in-app history
     // entry (opened directly) — there is nothing to go back to (#241).
     else if (location.key === 'default') navigate('/discover')

@@ -117,7 +117,7 @@ public class WatchlistEntryController {
 		suggestionService.recompute(watchlistId);
 		return ResponseEntity
 			.created(URI.create("/api/watchlists/" + watchlistId + "/entries/" + created.getId()))
-			.body(toResponse(created, title, null, callerRating(caller, created.getTitleId()),
+			.body(toResponse(created, title, null, unstartedRuntime(created, title, null), callerRating(caller, created.getTitleId()),
 				cacheIdsForSingleTitle(title, caller)));
 	}
 
@@ -153,6 +153,14 @@ public class WatchlistEntryController {
 		Map<Long, EpisodeProgressSummary> summaries =
 			episodeProgressSummaryService.buildSummaries(tvEntryExternalIds);
 
+		// Shows with nothing watched have no summary, so their first episode's runtime is read
+		// separately (#461)
+		List<Long> unstartedIds = entries.stream()
+			.map(WatchlistEntry::getId)
+			.filter(id -> tvEntryExternalIds.containsKey(id) && !summaries.containsKey(id))
+			.toList();
+		Map<Long, Integer> unstartedRuntimes = episodeProgressSummaryService.nextRuntimes(unstartedIds);
+
 		// The caller's own ratings (#273) — personal, so keyed on the caller,
 		// not the watchlist; one batch read for the page
 		Map<Long, Rating> myRatings = titleRatingService.ratingsFor(caller.getId(), titleIds);
@@ -163,7 +171,7 @@ public class WatchlistEntryController {
 			titlesById.values(), watchRegion(caller), caller.getWatchProviderIds());
 
 		return entries.map(e -> toResponse(e, titlesById.get(e.getTitleId()), summaries.get(e.getId()),
-			myRatings.get(e.getTitleId()), cacheIds.getOrDefault(e.getTitleId(), TitleCacheIds.EMPTY)));
+			unstartedRuntimes.get(e.getId()), myRatings.get(e.getTitleId()), cacheIds.getOrDefault(e.getTitleId(), TitleCacheIds.EMPTY)));
 	}
 
 	@GetMapping("/{entryId}")
@@ -182,7 +190,8 @@ public class WatchlistEntryController {
 		watchlistService.requireMember(watchlistId, caller.getId());
 		WatchlistEntry entry = watchlistEntryService.findById(watchlistId, entryId);
 		Title title = titleService.findById(entry.getTitleId());
-		return toResponse(entry, title, summaryForSingleEntry(entry, title),
+		EpisodeProgressSummary summary = summaryForSingleEntry(entry, title);
+		return toResponse(entry, title, summary, unstartedRuntime(entry, title, summary),
 			callerRating(caller, entry.getTitleId()), cacheIdsForSingleTitle(title, caller));
 	}
 
@@ -218,7 +227,8 @@ public class WatchlistEntryController {
 		// invoked after the update so shelves aren't rebuilt from the pre-update status (#198)
 		suggestionService.recompute(watchlistId);
 		Title title = titleService.findById(updated.getTitleId());
-		return toResponse(updated, title, summaryForSingleEntry(updated, title),
+		EpisodeProgressSummary summary = summaryForSingleEntry(updated, title);
+		return toResponse(updated, title, summary, unstartedRuntime(updated, title, summary),
 			callerRating(caller, updated.getTitleId()), cacheIdsForSingleTitle(title, caller));
 	}
 
@@ -252,6 +262,13 @@ public class WatchlistEntryController {
 		return summaries.get(entry.getId());
 	}
 
+	private Integer unstartedRuntime(WatchlistEntry entry, Title title, EpisodeProgressSummary summary) {
+		if (title == null || title.getType() != TitleType.TV || summary != null) {
+			return null;
+		}
+		return episodeProgressSummaryService.nextRuntimes(List.of(entry.getId())).get(entry.getId());
+	}
+
 	private Rating callerRating(User caller, Long titleId) {
 		return titleRatingService.ratingsFor(caller.getId(), List.of(titleId)).get(titleId);
 	}
@@ -272,7 +289,10 @@ public class WatchlistEntryController {
 	}
 
 	private WatchlistEntryResponse toResponse(WatchlistEntry entry, Title title, EpisodeProgressSummary summary,
-			Rating myRating, TitleCacheIds cacheIds) {
+			Integer unstartedRuntime, Rating myRating, TitleCacheIds cacheIds) {
+		Integer runtime = title != null && title.getType() == TitleType.TV
+			? (summary != null ? summary.nextRuntimeMinutes() : unstartedRuntime)
+			: cacheIds.runtimeMinutes();
 		return new WatchlistEntryResponse(
 			entry.getId(),
 			entry.getWatchlistId(),
@@ -291,7 +311,8 @@ public class WatchlistEntryController {
 			summary,
 			myRating,
 			cacheIds.genreIds(),
-			cacheIds.providerIds()
+			cacheIds.providerIds(),
+			runtime != null && runtime > 0 ? runtime : null
 		);
 	}
 }

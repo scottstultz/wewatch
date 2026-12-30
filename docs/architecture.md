@@ -2006,7 +2006,7 @@ can push the title and "Open" out of view on a short phone, which only a real br
 
 ## Compact Library header (#460)
 
-On a phone the header is three rows, so cards start about 313px down at 390px wide: the list name
+On a phone the header is three rows, so it ends about 297px down at 390px wide, and cards start about 369px down, below the sort menu (#461): the list name
 with a manage icon, the status tabs, then search and Genres. The list name is both the page heading
 and the list switcher (`WatchlistDropdown`), and is cut off with "…" rather than wrapping.
 
@@ -2022,6 +2022,27 @@ and the list switcher (`WatchlistDropdown`), and is cut off with "…" rather th
 them, and a matching negative margin gives the space back.
 
 jsdom has no layout, so check the card position, tabs and tap areas in a real browser.
+
+## Sorting the Library (#461)
+
+A Sort menu above the cards offers Recently added, Recently updated, A–Z and Shortest. The browser
+sorts, since Library already loads the whole list (`utils/librarySort.ts`). The choice is `?sort=`,
+next to `status` and `genres`; an unknown value means the default.
+
+- **Recently added is the default**, because it was the order before the menu existed and titles
+  don't move around as you watch. It is left out of the URL.
+- **Recently updated counts watched episodes.** Watching one doesn't change an entry's `updatedAt`,
+  so the later of that and `episodeProgress.lastWatchedAt` is used. Home still uses `updatedAt` alone.
+- **Shortest uses the entry's `runtimeMinutes`**: a movie's length, or a show's next episode (the
+  first, if unstarted). `/tonight` wasn't reused because it leaves out Watched titles. Unknown
+  runtimes come last, and so do caught-up shows, which have no next episode.
+- **Only shows with nothing watched cost an extra query** (`nextRuntimes`); the rest comes from
+  reads the entry list already made.
+- **The back button restores the whole view.** `entryLink` takes Library's query string, so a new
+  Library parameter survives opening a title without further work.
+
+⚠️ **Compare the times as dates, not text.** The API leaves out zero fractions of a second, and
+"00Z" sorts after "00.5Z".
 
 ## Discover header and card actions (#463)
 

@@ -16,6 +16,7 @@ import { useCanEdit } from '../hooks/useCanEdit'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { caughtUpLabel, formatUpcomingDate, isFutureDate } from '../utils/episodeLabels'
 import { mergeGenreCatalog, presentGenres } from '../utils/genreCatalog'
+import { DEFAULT_SORT, SORT_OPTIONS, parseLibrarySort, sortEntries } from '../utils/librarySort'
 import { entryLink } from '../utils/titleLinks'
 import type { GenreCatalog, TitleRating, WatchlistEntryResponse, WatchProvider, WatchStatus } from '../types/api'
 
@@ -81,6 +82,11 @@ function LibraryPage() {
   const VALID_STATUSES: (WatchStatus | 'ALL')[] = ['ALL', 'WANT_TO_WATCH', 'WATCHING', 'WATCHED']
   const paramStatus = searchParams.get('status') as WatchStatus | 'ALL' | null
   const activeTab: WatchStatus | 'ALL' = paramStatus && VALID_STATUSES.includes(paramStatus) ? paramStatus : 'WATCHING'
+  const sort = parseLibrarySort(searchParams.get('sort'))
+  // What a title's back button returns to; the tab may be the default, so it is set here
+  const viewParams = new URLSearchParams(searchParams)
+  viewParams.set('status', activeTab)
+  const librarySearch = viewParams.toString()
   // Removed titles (#448). Hidden rather than dropped from the loaded entries, so
   // Undo or a failed removal only has to show them again. Ids stay here after the
   // removal succeeds; they are never reused.
@@ -239,7 +245,7 @@ function LibraryPage() {
 
   // For the dice modal; the cards themselves are links
   function openEntry(entry: WatchlistEntryResponse) {
-    const link = entryLink(entry, selectedWatchlistId, activeTab)
+    const link = entryLink(entry, selectedWatchlistId, librarySearch)
     if (link) navigate(link.to, { state: link.state })
   }
 
@@ -276,9 +282,10 @@ function LibraryPage() {
   const matchesGenres = (entry: WatchlistEntryResponse) =>
     activeGenreIds.every(id => entry.genreIds.includes(id))
 
-  const visible = (activeTab === 'ALL' ? entries : entries.filter(e => e.status === activeTab))
+  const matching = (activeTab === 'ALL' ? entries : entries.filter(e => e.status === activeTab))
     .filter(e => (e.name ?? '').toLowerCase().includes(searchQuery.trim().toLowerCase()))
     .filter(matchesGenres)
+  const visible = sortEntries(matching, sort)
   // Genre-narrowed on purpose (#383): these feed both `canRoll` and the dice modal, so a
   // filtered Library rolls only what matches. The title search deliberately does *not* narrow
   // them — it's transient typing rather than a committed filter, and the modal has its own
@@ -414,6 +421,20 @@ function LibraryPage() {
             never shown once they are, never while the profile is still loading. */}
         {servicesConfigured === false && <ProviderSetupPointer />}
 
+        {entries.length > 0 && (
+          <div className="library-sort">
+            <label className="discover-picker-label" htmlFor="library-sort">Sort</label>
+            <select
+              id="library-sort"
+              className="discover-picker-select library-sort-select"
+              value={sort}
+              onChange={e => setSearchParam('sort', e.target.value === DEFAULT_SORT ? null : e.target.value)}
+            >
+              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+        )}
+
         {isLoading && <p className="search-status">Loading…</p>}
         {error && <p className="search-status search-status-error">{error}</p>}
 
@@ -435,7 +456,7 @@ function LibraryPage() {
           <div className="title-grid">
             {visible.map(entry => {
               const isTv = entry.type === 'TV'
-              const link = entryLink(entry, selectedWatchlistId, activeTab)
+              const link = entryLink(entry, selectedWatchlistId, librarySearch)
               // Availability badges (#392), capped at 3 like Discover's TitleCard
               const badgeProviders = (providersById ? entry.providerIds : [])
                 .map(id => providersById?.get(id))

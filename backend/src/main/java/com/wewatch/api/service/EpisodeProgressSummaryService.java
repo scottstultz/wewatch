@@ -77,12 +77,31 @@ public class EpisodeProgressSummaryService {
 				next != null ? next.getName() : null,
 				next != null && next.getAirDate() != null ? next.getAirDate().toLocalDate() : null,
 				next != null ? next.getRuntimeMinutes() : null,
-				null
+				null,
+				lw != null ? lw.getWatchedAt() : null
 			));
 		}
 
 		enrichCaughtUpWithShowStatus(result, externalIdsByEntryId);
 		return result;
+	}
+
+	/**
+	 * Runtime of the episode each entry would play next, keyed by entry id (#461). Unlike
+	 * {@link #buildSummaries}, a show with nothing watched offers its first episode. Entries with
+	 * no next episode, or whose runtime isn't known, are omitted.
+	 */
+	public Map<Long, Integer> nextRuntimes(List<Long> entryIds) {
+		if (entryIds.isEmpty()) {
+			return Map.of();
+		}
+		Map<Long, Integer> runtimes = new HashMap<>();
+		for (NextEpisode next : episodeProgressRepository.findNextUnwatchedEpisodeByEntryIds(entryIds)) {
+			if (next.getRuntimeMinutes() != null) {
+				runtimes.put(next.getEntryId(), next.getRuntimeMinutes());
+			}
+		}
+		return runtimes;
 	}
 
 	private void enrichCaughtUpWithShowStatus(
@@ -115,7 +134,7 @@ public class EpisodeProgressSummaryService {
 				e.setValue(new EpisodeProgressSummary(
 					old.watchedCount(), old.lastWatchedSeason(), old.lastWatchedEpisode(),
 					old.nextSeason(), old.nextEpisode(), old.nextEpisodeName(),
-					old.nextAirDate(), old.nextRuntimeMinutes(), status
+					old.nextAirDate(), old.nextRuntimeMinutes(), status, old.lastWatchedAt()
 				));
 			}
 		}

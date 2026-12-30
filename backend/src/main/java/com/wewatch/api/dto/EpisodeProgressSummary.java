@@ -1,5 +1,7 @@
 package com.wewatch.api.dto;
 
+import java.time.Instant;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record EpisodeProgressSummary(
@@ -19,6 +21,9 @@ public record EpisodeProgressSummary(
 	java.time.LocalDate nextAirDate,
 	Integer nextRuntimeMinutes,
 	@Schema(description = "TMDB show status (e.g. \"Returning Series\", \"Ended\", \"Canceled\")")
-	String showStatus
+	String showStatus,
+	@Schema(description = "When an episode was last watched; null if unknown. Watching an episode "
+		+ "doesn't change the entry's own updatedAt, so read both to order by recent activity (#461)")
+	Instant lastWatchedAt
 ) {
 }
