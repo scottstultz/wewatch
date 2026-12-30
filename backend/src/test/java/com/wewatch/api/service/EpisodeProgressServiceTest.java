@@ -20,7 +20,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.wewatch.api.dto.MarkEpisodesRequest.SeasonEpisodes;
 import com.wewatch.api.model.EpisodeProgress;
 import com.wewatch.api.model.Title;
 import com.wewatch.api.model.TitleType;
@@ -344,5 +346,108 @@ class EpisodeProgressServiceTest {
 		// No air-date lookup needed when unmarking.
 		verify(episodeCacheRepository, never()).findByTmdbIdAndSeasonNumber(any(), any());
 		verify(episodeProgressRepository).updateSeasonWatched(1L, 1, false, null);
+	}
+
+	// ─── markEpisodes (#458) ─────────────────────────────────────────────────
+
+	private void stubSavedProgress(EpisodeProgress... rows) {
+		when(episodeProgressRepository.findByWatchlistEntryId(1L)).thenReturn(List.of(rows));
+		when(episodeProgressRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+	}
+
+	private static String code(EpisodeProgress ep) {
+		return "S" + ep.getSeasonNumber() + "E" + ep.getEpisodeNumber();
+	}
+
+	@Test
+	void markEpisodesMarksAcrossSeasonsInOneWrite() {
+		stubSavedProgress(new EpisodeProgress(1L, 1L, 1, 1, false, null));
+
+		List<EpisodeProgress> changed = service.markEpisodes(10L, 1L, true, List.of(
+			new SeasonEpisodes(1, List.of(1, 2)), new SeasonEpisodes(2, List.of(1))
+		));
+
+		assertThat(changed).extracting(EpisodeProgressServiceTest::code).containsExactly("S1E1", "S1E2", "S2E1");
+		assertThat(changed).allMatch(EpisodeProgress::getWatched);
+		assertThat(changed).allMatch(ep -> ep.getWatchedAt().equals(FIXED_CLOCK.instant()));
+		assertThat(changed).allMatch(ep -> ep.getWatchlistEntryId().equals(1L));
+		// The existing row is reused; a second one would break the unique constraint
+		assertThat(changed.get(0).getId()).isEqualTo(1L);
+		verify(episodeProgressRepository).saveAll(changed);
+	}
+
+	@Test
+	void markEpisodesLeavesWatchedEpisodesAndTheirDatesAlone() {
+		EpisodeProgress seen = new EpisodeProgress(1L, 1L, 1, 1, true, EPOCH);
+		stubSavedProgress(seen);
+
+		List<EpisodeProgress> changed =
+			service.markEpisodes(10L, 1L, true, List.of(new SeasonEpisodes(1, List.of(1, 2))));
+
+		assertThat(changed).extracting(EpisodeProgressServiceTest::code).containsExactly("S1E2");
+		assertThat(seen.getWatchedAt()).isEqualTo(EPOCH);
+	}
+
+	@Test
+	void markEpisodesSkipsUnairedEpisodes() {
+		stubSavedProgress();
+		when(episodeCacheRepository.findByTmdbIdAndSeasonNumber(TmdbCacheKey.tv(TV_TITLE.getExternalId()), 2))
+			.thenReturn(List.of(
+				episodeCache(2, 1, TODAY), episodeCache(2, 2, TODAY.plusDays(1)), episodeCache(2, 3, null)
+			));
+
+		List<EpisodeProgress> changed = service.markEpisodes(10L, 1L, true, List.of(
+			new SeasonEpisodes(1, List.of(1)), new SeasonEpisodes(2, List.of(1, 2, 3))
+		));
+
+		assertThat(changed).extracting(EpisodeProgressServiceTest::code).containsExactly("S1E1", "S2E1", "S2E3");
+	}
+
+	@Test
+	void markEpisodesCreatesOneRowForAnEpisodeListedTwice() {
+		stubSavedProgress();
+
+		List<EpisodeProgress> changed = service.markEpisodes(10L, 1L, true, List.of(
+			new SeasonEpisodes(1, List.of(1, 1)), new SeasonEpisodes(1, List.of(1))
+		));
+
+		assertThat(changed).hasSize(1);
+	}
+
+	@Test
+	void markEpisodesUnwatchedClearsOnlyTheListedEpisodes() {
+		EpisodeProgress notListed = new EpisodeProgress(1L, 1L, 1, 1, true, EPOCH);
+		// Unaired episodes can always be cleared
+		when(episodeCacheRepository.findByTmdbIdAndSeasonNumber(any(), any()))
+			.thenReturn(List.of(episodeCache(1, 2, TODAY.plusDays(1))));
+		stubSavedProgress(
+			notListed,
+			new EpisodeProgress(2L, 1L, 1, 2, true, EPOCH),
+			new EpisodeProgress(3L, 1L, 2, 1, true, EPOCH)
+		);
+
+		// S2E9 was never tracked, so there is nothing to clear
+		List<EpisodeProgress> changed = service.markEpisodes(10L, 1L, false, List.of(
+			new SeasonEpisodes(1, List.of(2)), new SeasonEpisodes(2, List.of(1, 9))
+		));
+
+		assertThat(changed).extracting(EpisodeProgressServiceTest::code).containsExactly("S1E2", "S2E1");
+		assertThat(changed).allMatch(ep -> !ep.getWatched() && ep.getWatchedAt() == null);
+		assertThat(notListed.getWatched()).isTrue();
+	}
+
+	@Test
+	void markEpisodesThrowsForMovieEntry() {
+		assertThatThrownBy(() -> service.markEpisodes(10L, 2L, true, List.of(new SeasonEpisodes(1, List.of(1)))))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Episode tracking is only available for TV shows");
+	}
+
+	// The mocks can't show a rollback, so this only pins what makes it one transaction.
+	@Test
+	void markEpisodesRunsInOneTransaction() throws Exception {
+		assertThat(EpisodeProgressService.class
+			.getMethod("markEpisodes", Long.class, Long.class, boolean.class, List.class)
+			.isAnnotationPresent(Transactional.class)).isTrue();
 	}
 }

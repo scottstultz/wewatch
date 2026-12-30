@@ -1955,6 +1955,31 @@ to it reloads the list and resets the season, right below the control that was t
 ⚠️ **"Show all" scrolls by as much as the visible rows moved**, since earlier episodes appear above
 them. jsdom can't show this, so check it in a real browser.
 
+## Marking everything up to an episode (#458)
+
+"⋯" beside an episode opens `components/MarkUpToDialog.tsx`, which says how many episodes will be
+marked: every aired, unwatched one up to there, across seasons (`utils/markUpTo.ts`). The page only
+holds the open season's episodes, so the dialog loads the earlier seasons to count them. "⋯" shows
+only where something earlier is unwatched, since otherwise ticking the episode does the same.
+
+`PUT /entries/{id}/episodes` takes the episodes grouped by season and changes exactly those in one
+transaction, so a failure can't leave some seasons marked. It returns only the episodes it changed,
+and Undo sends those back with `watched: false`. It saves at once, unlike "Mark all unwatched"
+(#448): already watched episodes aren't touched, so no dates are lost. Traps:
+
+⚠️ **Undo from the response, never from the list that was sent.** On a shared list someone else may
+have marked some of them meanwhile, and Undo must leave those alone.
+
+⚠️ **Episodes marked together share one `watched_at`**, so `findLastWatchedByEntryIds` returns all of
+them. `EpisodeProgressSummaryService` takes the furthest; otherwise the show page could reopen on an
+earlier season.
+
+⚠️ **The list, "Up next" and this lock each other while saving** (`isSavingElsewhere`). A new control
+that changes episodes must join in.
+
+⚠️ **`.episode-list` needs `min-width: 0`.** `.page` is a grid, so without it a long episode title
+widens the list and pushes "⋯" off a phone screen. jsdom can't show this.
+
 ## Home and "Pick for tonight" (#456)
 
 Home leads with "Continue watching", then a "Pick for tonight" button, one row of counts linking to

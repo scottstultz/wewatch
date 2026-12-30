@@ -2,9 +2,11 @@ package com.wewatch.api.service;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BinaryOperator;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -48,7 +50,10 @@ public class EpisodeProgressSummaryService {
 
 		Map<Long, LastWatchedEpisode> lastWatched = new HashMap<>();
 		for (LastWatchedEpisode lw : episodeProgressRepository.findLastWatchedByEntryIds(entryIds)) {
-			lastWatched.put(lw.getEntryId(), lw);
+			// Episodes marked together share one watched_at and all come back (#458)
+			lastWatched.merge(lw.getEntryId(), lw, BinaryOperator.maxBy(
+				Comparator.comparing(LastWatchedEpisode::getSeasonNumber)
+					.thenComparing(LastWatchedEpisode::getEpisodeNumber)));
 		}
 
 		Map<Long, NextEpisode> nextEpisode = new HashMap<>();

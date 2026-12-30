@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApi } from '../contexts/AuthContext'
 import { useWatchlists } from '../contexts/WatchlistContext'
+import MarkUpToDialog from '../components/MarkUpToDialog'
 import OverviewCastPanel from '../components/OverviewCastPanel'
 import StatusBadge from '../components/StatusBadge'
 import StatusPicker, { STATUS_LABELS } from '../components/StatusPicker'
@@ -16,12 +17,14 @@ import { useCanEdit } from '../hooks/useCanEdit'
 import { useTitleCardActions } from '../hooks/useTitleCardActions'
 import { useUndoableAction } from '../hooks/useUndoableAction'
 import { useUpNext } from '../hooks/useUpNext'
-import { isFutureDate } from '../utils/episodeLabels'
+import { formatEpisodeCode, isFutureDate } from '../utils/episodeLabels'
 import { episodeWindow, windowStart } from '../utils/episodeWindow'
 import { formatYear } from '../utils/formatYear'
+import { countEpisodes, episodeCountLabel, groupBySeason } from '../utils/markUpTo'
 import type {
   EpisodeDetail,
   EpisodeProgress,
+  SeasonEpisodes,
   SeasonSummary,
   TitleDetailResponse,
   TitleRating,
@@ -99,22 +102,27 @@ function ShowDetailPage() {
   const undoable = useUndoableAction()
   const { message: undoMessage, error: undoError, start: startUndoable, undo, flush, showError } = undoable
 
-  // Shows an episode marked or unmarked through "Up next" in the list and progress bar (#455)
+  // Shows episodes saved outside the list, of any season, in the list and progress bar
+  const applyRows = useCallback((rows: EpisodeProgress[]) => {
+    const byKey = new Map(rows.map(p => [progressKey(p.seasonNumber, p.episodeNumber), p]))
+    setProgress(map => new Map([...map, ...byKey]))
+    setAllProgress(all => [
+      ...all.filter(p => !byKey.has(progressKey(p.seasonNumber, p.episodeNumber))),
+      ...rows,
+    ])
+  }, [])
+
+  // An episode marked or unmarked through "Up next" (#455)
   const applyWatched = useCallback((seasonNumber: number, episodeNumber: number, watched: boolean) => {
-    const row: EpisodeProgress = {
+    applyRows([{
       id: 0,
       watchlistEntryId: entryId,
       seasonNumber,
       episodeNumber,
       watched,
       watchedAt: watched ? new Date().toISOString() : null,
-    }
-    setProgress(map => new Map(map).set(progressKey(seasonNumber, episodeNumber), row))
-    setAllProgress(all => [
-      ...all.filter(p => p.seasonNumber !== seasonNumber || p.episodeNumber !== episodeNumber),
-      row,
-    ])
-  }, [entryId])
+    }])
+  }, [entryId, applyRows])
   // Kept apart from `entry` for the same reason as `status` above
   const {
     upNext,
@@ -153,6 +161,9 @@ function ShowDetailPage() {
   const [isLoadingEpisodes, setIsLoadingEpisodes] = useState(false)
   const [togglingEpisodes, setTogglingEpisodes] = useState<Set<string>>(new Set())
   const [isBulkMarking, setIsBulkMarking] = useState(false)
+  // The episode whose "Mark watched up to here" dialog is open (#458)
+  const [markUpTo, setMarkUpTo] = useState<{ seasonNumber: number; episodeNumber: number } | null>(null)
+  const [isMarkingUpTo, setIsMarkingUpTo] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const canEdit = useCanEdit(watchlistId)
@@ -398,8 +409,28 @@ function ShowDetailPage() {
     list?.focus({ preventScroll: true })
   }
 
-  // The list and "Up next" write the same episodes, so only one may save at a time
-  const isSavingUpNext = upNextPhases[entryId] === 'saving'
+  // The list, "Up next" and "Mark watched up to here" write the same episodes, so only
+  // one may save at a time
+  const isSavingElsewhere = upNextPhases[entryId] === 'saving' || isMarkingUpTo
+
+  const watchedKeys = useMemo(
+    () => new Set(allProgress.filter(p => p.watched).map(p => progressKey(p.seasonNumber, p.episodeNumber))),
+    [allProgress],
+  )
+  const hasEarlierSeasonLeft = seasons.some(s =>
+    activeSeason != null && s.seasonNumber < activeSeason
+    && allProgress.filter(p => p.watched && p.seasonNumber === s.seasonNumber).length < s.episodeCount)
+  const firstUnwatched = airedEpisodes.find(
+    ep => activeSeason != null && !progress.get(progressKey(activeSeason, ep.episodeNumber))?.watched,
+  )
+
+  /** Whether "Mark watched up to here" would do more than ticking the episode itself (#458). */
+  function canMarkUpTo(ep: EpisodeDetail) {
+    return canEdit && !isFutureDate(ep.airDate)
+      && (hasEarlierSeasonLeft || (firstUnwatched != null && firstUnwatched.episodeNumber < ep.episodeNumber))
+  }
+
+  const cannotMarkUpTo = isSavingElsewhere || isBulkMarking || togglingEpisodes.size > 0
 
   /** After the list changed. The old answer stays if this fails; marking it again is harmless. */
   function updateUpNext() {
@@ -615,6 +646,61 @@ function ShowDetailPage() {
     setClearedSeason(season)
   }
 
+  // ── Mark watched up to an episode (#458) ───────────────────
+  // Saves at once, since no watch dates are lost: only unwatched episodes change, so
+  // Undo unmarks exactly those again.
+
+  async function handleMarkUpTo(targets: SeasonEpisodes[]) {
+    setMarkUpTo(null)
+    if (!watchlistId || !entry) return
+    dismissFinished()
+    showError(null)
+    setIsMarkingUpTo(true)
+    try {
+      // A held "Mark all unwatched" must land first, or it would clear these again.
+      // If it fails, the count the user agreed to was wrong.
+      if (!(await flush())) return
+      const changed = await api.markEpisodes(watchlistId, entry.id, true, targets)
+      // Fewer means someone else changed some since the page loaded, so read them all again
+      const rows = changed.length < countEpisodes(targets)
+        ? await api.getEpisodeProgress(watchlistId, entry.id).catch(() => changed)
+        : changed
+      // Usually the button goes away now; keep the focus it had near the same place
+      if (document.activeElement?.classList.contains('episode-up-to-btn')) {
+        episodeListRef.current?.focus({ preventScroll: true })
+      }
+      applyRows(rows)
+      updateUpNext()
+      if (changed.length === 0) return
+      startUndoable({
+        message: `Marked ${episodeCountLabel(changed.length)} watched`,
+        errorMessage: '',
+        // Already saved: closing the undo window only takes the offer away
+        commit: async () => {},
+        revert: () => void undoMarkUpTo(changed),
+      })
+    } catch {
+      showError('Couldn’t mark the episodes watched. Please try again.')
+    } finally {
+      setIsMarkingUpTo(false)
+    }
+  }
+
+  async function undoMarkUpTo(changed: EpisodeProgress[]) {
+    if (!watchlistId || !entry) return
+    dismissFinished()
+    setIsMarkingUpTo(true)
+    try {
+      await api.markEpisodes(watchlistId, entry.id, false, groupBySeason(changed))
+      applyRows(changed.map(p => ({ ...p, watched: false, watchedAt: null })))
+      updateUpNext()
+    } catch {
+      showError('Couldn’t undo. The episodes are still marked watched.')
+    } finally {
+      setIsMarkingUpTo(false)
+    }
+  }
+
   // ── Render ─────────────────────────────────────────────────
 
   if (isLoadingEntry) {
@@ -770,7 +856,7 @@ function ShowDetailPage() {
             showName={entry.name}
             canEdit={canEdit}
             phase={upNextPhases[entry.id]}
-            disabled={isLoadingSeasons || isLoadingEpisodes || isBulkMarking || togglingEpisodes.size > 0}
+            disabled={isLoadingSeasons || isLoadingEpisodes || isBulkMarking || isMarkingUpTo || togglingEpisodes.size > 0}
             onMark={episode => void markUpNext(entry, episode)}
           />
         </div>
@@ -814,7 +900,7 @@ function ShowDetailPage() {
                 // unwatched" was, and a double tap would replace the original dates
                 <button
                   className="bulk-season-btn"
-                  disabled={isBulkMarking || isSavingUpNext || clearedSeason === activeSeason}
+                  disabled={isBulkMarking || isSavingElsewhere || clearedSeason === activeSeason}
                   onClick={handleMarkSeasonWatched}
                 >
                   {isBulkMarking ? 'Updating...' : 'Mark all watched'}
@@ -823,7 +909,7 @@ function ShowDetailPage() {
               {!isLoadingEpisodes && seasonWatchedCount > 0 && (
                 <button
                   className="bulk-season-btn bulk-season-btn-secondary"
-                  disabled={isBulkMarking || isSavingUpNext}
+                  disabled={isBulkMarking || isSavingElsewhere}
                   onClick={handleMarkSeasonUnwatched}
                 >
                   Mark all unwatched
@@ -853,37 +939,55 @@ function ShowDetailPage() {
                 const prog = progress.get(key)
                 const watched = prog?.watched ?? false
                 const unaired = isFutureDate(ep.airDate)
-                const saving = togglingEpisodes.has(key) || isSavingUpNext
+                const saving = togglingEpisodes.has(key) || isSavingElsewhere
 
                 // The whole row is the control (#457). While saving it is only
                 // aria-disabled, since a disabled button loses keyboard focus.
                 return (
-                  <button
-                    key={ep.episodeNumber}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={watched}
-                    aria-disabled={saving || undefined}
-                    disabled={!canEdit || (unaired && !watched)}
-                    className={`episode-row${unaired ? ' episode-row-dimmed' : ''}${watched ? ' episode-row-watched' : ''}`}
-                    onClick={() => { if (!saving) void handleToggle(activeSeason!, ep.episodeNumber) }}
-                    title={unaired && !watched ? 'Not aired yet' : undefined}
-                  >
-                    <span className={`episode-checkbox${watched ? ' episode-checkbox-checked' : ''}`} aria-hidden="true">
-                      {watched ? '✓' : ''}
-                    </span>
-                    <span className="episode-info">
-                      <span className="episode-name">
-                        {ep.episodeNumber}. {ep.name}
+                  <div key={ep.episodeNumber} className="episode-line">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={watched}
+                      aria-disabled={saving || undefined}
+                      disabled={!canEdit || (unaired && !watched)}
+                      className={`episode-row${unaired ? ' episode-row-dimmed' : ''}${watched ? ' episode-row-watched' : ''}`}
+                      onClick={() => { if (!saving) void handleToggle(activeSeason!, ep.episodeNumber) }}
+                      title={unaired && !watched ? 'Not aired yet' : undefined}
+                    >
+                      <span className={`episode-checkbox${watched ? ' episode-checkbox-checked' : ''}`} aria-hidden="true">
+                        {watched ? '✓' : ''}
                       </span>
-                      {/* The space separates the two in the row's name; it isn't visible */}
-                      {' '}
-                      <span className="episode-meta">
-                        {formatAirDate(ep.airDate)}
-                        {ep.runtimeMinutes != null && ` · ${ep.runtimeMinutes}m`}
+                      <span className="episode-info">
+                        <span className="episode-name">
+                          {ep.episodeNumber}. {ep.name}
+                        </span>
+                        {/* The space separates the two in the row's name; it isn't visible */}
+                        {' '}
+                        <span className="episode-meta">
+                          {formatAirDate(ep.airDate)}
+                          {ep.runtimeMinutes != null && ` · ${ep.runtimeMinutes}m`}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                    {canMarkUpTo(ep) && (
+                      <button
+                        type="button"
+                        className="episode-up-to-btn"
+                        aria-haspopup="dialog"
+                        aria-label={`Mark watched up to ${formatEpisodeCode(activeSeason!, ep.episodeNumber)}`}
+                        aria-disabled={cannotMarkUpTo || undefined}
+                        onClick={e => {
+                          if (cannotMarkUpTo) return
+                          // Safari doesn't focus a clicked button; see Dialog
+                          e.currentTarget.focus()
+                          setMarkUpTo({ seasonNumber: activeSeason!, episodeNumber: ep.episodeNumber })
+                        }}
+                      >
+                        ⋯
+                      </button>
+                    )}
+                  </div>
                 )
               })}
               {episodes.length === 0 && (
@@ -904,6 +1008,18 @@ function ShowDetailPage() {
       {error && <p className="search-status search-status-error">{error}</p>}
 
       {!detailsFirst && details}
+
+      {markUpTo && (
+        <MarkUpToDialog
+          titleId={entry.titleId}
+          seasons={seasons}
+          seasonNumber={markUpTo.seasonNumber}
+          episodeNumber={markUpTo.episodeNumber}
+          isWatched={(season, episode) => watchedKeys.has(progressKey(season, episode))}
+          onConfirm={targets => void handleMarkUpTo(targets)}
+          onClose={() => setMarkUpTo(null)}
+        />
+      )}
 
       <UndoSnackbar
         message={undoMessage}

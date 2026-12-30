@@ -3,13 +3,18 @@ package com.wewatch.api.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.wewatch.api.dto.MarkEpisodesRequest.SeasonEpisodes;
 import com.wewatch.api.model.EpisodeProgress;
 import com.wewatch.api.model.Title;
 import com.wewatch.api.model.TitleType;
@@ -114,6 +119,43 @@ public class EpisodeProgressService {
 			episodeProgressRepository.updateSeasonWatched(entry.getId(), seasonNumber, false, null);
 		}
 		return episodeProgressRepository.findByWatchlistEntryIdAndSeasonNumber(entry.getId(), seasonNumber);
+	}
+
+	/**
+	 * Marks the listed episodes, across seasons, in one transaction (#458). Returns only the
+	 * episodes this changed, so a caller can undo exactly that: an episode already in the wanted
+	 * state keeps its watch date, and unaired ones are skipped when marking watched.
+	 */
+	@Transactional
+	public List<EpisodeProgress> markEpisodes(
+		Long watchlistId, Long entryId, boolean watched, List<SeasonEpisodes> seasons
+	) {
+		WatchlistEntry entry = watchlistEntryService.findById(watchlistId, entryId);
+		Title title = requireTvShow(entry);
+
+		Map<EpisodeKey, EpisodeProgress> saved = episodeProgressRepository.findByWatchlistEntryId(entry.getId()).stream()
+			.collect(Collectors.toMap(ep -> new EpisodeKey(ep.getSeasonNumber(), ep.getEpisodeNumber()), Function.identity()));
+		Instant now = clock.instant();
+		List<EpisodeProgress> changed = new ArrayList<>();
+		for (SeasonEpisodes season : seasons) {
+			int seasonNumber = season.seasonNumber();
+			Set<Integer> unaired = watched ? unairedEpisodeNumbers(title, seasonNumber) : Set.of();
+			for (int episodeNumber : new LinkedHashSet<>(season.episodeNumbers())) {
+				if (unaired.contains(episodeNumber)) continue;
+				EpisodeProgress progress = saved.computeIfAbsent(
+					new EpisodeKey(seasonNumber, episodeNumber),
+					key -> new EpisodeProgress(null, entry.getId(), seasonNumber, episodeNumber, false, null)
+				);
+				if (progress.getWatched() == watched) continue;
+				progress.setWatched(watched);
+				progress.setWatchedAt(watched ? now : null);
+				changed.add(progress);
+			}
+		}
+		return episodeProgressRepository.saveAll(changed);
+	}
+
+	private record EpisodeKey(int seasonNumber, int episodeNumber) {
 	}
 
 	private Title requireTvShow(WatchlistEntry entry) {

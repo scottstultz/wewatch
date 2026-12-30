@@ -5,6 +5,7 @@ import type {
   PersonDetailResponse,
   ReturningEpisode,
   SeasonDetail,
+  SeasonEpisodes,
   SeasonSummary,
   Stats,
   SuggestionShelf,
@@ -551,6 +552,25 @@ export function createApiClient(token: string, onUnauthorized: () => void) {
         },
       )
       if (!response.ok) throw new Error(`Failed to bulk mark season: ${response.status}`)
+    },
+
+    /** Marks exactly these episodes, all or none (#458). Resolves to the ones that changed. */
+    async markEpisodes(
+      watchlistId: number,
+      entryId: number,
+      watched: boolean,
+      seasons: SeasonEpisodes[],
+    ): Promise<EpisodeProgress[]> {
+      const response = await heldWriteFetch(
+        `${BASE_URL}/watchlists/${watchlistId}/entries/${entryId}/episodes`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ watched, seasons }),
+        },
+      )
+      if (!response.ok) throw new Error(`Failed to mark episodes: ${response.status}`)
+      return response.json() as Promise<EpisodeProgress[]>
     },
   }
 }
