@@ -133,6 +133,9 @@ describe('text contrast (#452)', () => {
     ['provider pointer dismiss', plain('provider-setup-pointer-dismiss')],
     ['list picker label', `<div class="hero-panel">${plain('discover-picker-label')}</div>`],
     ['upcoming date', card('title-upcoming-date')],
+    ['add button', card('discover-add-btn')],
+    ['retry button', card('discover-add-btn discover-add-btn-error')],
+    ['not interested', card('title-dismiss-btn')],
     ['row subtitle', `<div class="panel">${plain('title-row-subtitle')}</div>`],
     ['default list badge', '<ul class="watchlist-dropdown-menu"><li class="watchlist-default-badge" data-text>x</li></ul>'],
     ['new list item', '<ul class="watchlist-dropdown-menu"><li class="watchlist-dropdown-item-new" data-text>x</li></ul>'],
@@ -147,11 +150,6 @@ describe('text contrast (#452)', () => {
     ['unaired episode date', '<div class="episode-row episode-row-dimmed"><span class="episode-meta" data-text>x</span></div>'],
   ])('%s meets 4.5:1', (_name, html) => {
     expect(contrastOf(html)).toBeGreaterThanOrEqual(4.5)
-  })
-
-  it('dismiss button meets 4.5:1 over a white poster', () => {
-    const html = '<button class="title-dismiss-btn" data-text>x</button>'
-    expect(contrastOf(html, [255, 255, 255])).toBeGreaterThanOrEqual(4.5)
   })
 
   // Also catches placeholders, which getComputedStyle can't read in jsdom.

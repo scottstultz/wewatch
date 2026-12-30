@@ -657,3 +657,40 @@ describe('DiscoverPage roles (#449)', () => {
     expect(screen.queryByRole('button', { name: 'Add to watchlist' })).not.toBeInTheDocument()
   })
 })
+
+describe('DiscoverPage header (#463)', () => {
+  const searchBox = () => screen.getByRole('searchbox', { name: 'Search movies and TV shows' })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  function givenPointer(kind: 'coarse' | 'fine') {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === `(pointer: ${kind})` }))
+  }
+
+  it('puts Genres in the same row as the search box', async () => {
+    await renderWithShelves()
+
+    const row = searchBox().closest('.library-filter-row')
+    expect(row).toContainElement(await screen.findByRole('button', { name: /^Genres/ }))
+  })
+
+  it('uses a prompt short enough for the shared row', async () => {
+    await renderWithShelves()
+
+    expect(searchBox()).toHaveAttribute('placeholder', 'Search titles…')
+  })
+
+  it('does not focus search on a touch device', async () => {
+    givenPointer('coarse')
+    await renderWithShelves()
+
+    expect(searchBox()).not.toHaveFocus()
+  })
+
+  it('focuses search on a device with a mouse', async () => {
+    givenPointer('fine')
+    await renderWithShelves()
+
+    expect(searchBox()).toHaveFocus()
+  })
+})

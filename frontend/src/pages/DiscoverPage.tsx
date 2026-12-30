@@ -153,6 +153,8 @@ function DiscoverPage() {
   }, [setSearchParams])
   const setQuery = (q: string) => updateSearchParams({ q: q || null })
   const searchInputRef = useRef<HTMLInputElement>(null)
+  // Not on touch devices, where focus can open the keyboard over the suggestions (#463)
+  const [focusSearch] = useState(() => !window.matchMedia?.('(pointer: coarse)').matches)
   const [results, setResults] = useState<TitleSearchResponse[]>([])
   // Person hits for the slim "People" row above the title grid (#356)
   const [people, setPeople] = useState<PersonSearchResult[]>([])
@@ -606,33 +608,33 @@ function DiscoverPage() {
         <div className="hero-copy">
           <p className="section-kicker">Discover</p>
           <h2>Find something to watch.</h2>
-          <div className="search-input-wrapper">
-            <input
-              ref={searchInputRef}
-              className="search-input"
-              type="search"
-              placeholder={`${searchLabel}…`}
-              aria-label={searchLabel}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              autoFocus
-            />
-            {query && (
-              <button
-                className="search-clear-btn"
-                onClick={() => { setQuery(''); searchInputRef.current?.focus() }}
-                aria-label="Clear search"
-              >
-                ✕
-              </button>
-            )}
-          </div>
+          <div className="library-filter-row discover-search-row">
+            <div className="search-input-wrapper">
+              <input
+                ref={searchInputRef}
+                className="search-input"
+                type="search"
+                placeholder="Search titles…"
+                aria-label={searchLabel}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                autoFocus={focusSearch}
+              />
+              {query && (
+                <button
+                  className="search-clear-btn"
+                  onClick={() => { setQuery(''); searchInputRef.current?.focus() }}
+                  aria-label="Clear search"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
 
-          {/* Genre picker, medium switch folded in (#398). Always shown once the
-              catalog loads — the trigger is the single place the medium is stated,
-              reading "Genres" / "Movies • Comedy" / "TV • 3 Genres". */}
-          {(mediumOptions.MOVIE.length > 0 || mediumOptions.TV.length > 0) && (
-            <div className="library-filter-row discover-filter-row">
+            {/* Genre picker, medium switch folded in (#398). Always shown once the
+                catalog loads — the trigger is the single place the medium is stated,
+                reading "Genres" / "Movies • Comedy" / "TV • 3 Genres". */}
+            {(mediumOptions.MOVIE.length > 0 || mediumOptions.TV.length > 0) && (
               <GenreFilter
                 options={genreOptions}
                 selected={activeGenreIds}
@@ -646,8 +648,8 @@ function DiscoverPage() {
                   medium: nextMedium ?? medium,
                 })}
               />
-            </div>
-          )}
+            )}
+          </div>
 
           {watchlists.length > 1 && (
             <div className="discover-watchlist-picker">
