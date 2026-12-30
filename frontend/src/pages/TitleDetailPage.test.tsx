@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import TitleDetailPage from './TitleDetailPage'
 import { useWatchlists, WatchlistProvider } from '../contexts/WatchlistContext'
@@ -619,5 +619,101 @@ describe('TitleDetailPage while loading (#468)', () => {
 
     expect(container.querySelector('.placeholder-grid')).toBeInTheDocument()
     expect(await screen.findByText('Loading…')).toBe(screen.getByRole('status'))
+  })
+})
+
+describe('TitleDetailPage switching lists (#473)', () => {
+  const familyList: WatchlistResponse = { ...watchlist, id: 2, name: 'Family', type: 'SHARED', isDefault: false }
+  const reloadedEntry: WatchlistEntryResponse = { ...matrixEntry, id: 70, externalId: '604', name: 'The Matrix Reloaded', status: 'WATCHED' }
+  const revolutionsEntry: WatchlistEntryResponse = { ...matrixEntry, id: 80, watchlistId: 2, externalId: '605', name: 'The Matrix Revolutions', status: 'WATCHING' }
+
+  const switchTo = (id: number) =>
+    fireEvent.change(screen.getByRole('combobox', { name: 'Adding to:' }), { target: { value: String(id) } })
+  const card = (name: string) => within(screen.getByRole('link', { name }).closest('article')!)
+  const heroAdd = () => screen.queryByRole('button', { name: 'Want to Watch' })
+
+  /** A promise for a mock to return, settled later by the test. */
+  function hold<T>() {
+    let resolve: (value: T) => void = () => {}
+    let reject: (error: Error) => void = () => {}
+    const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+    return {
+      promise,
+      resolve: (value: T) => act(async () => { resolve(value) }),
+      reject: () => act(async () => { reject(new Error('network down')) }),
+    }
+  }
+
+  beforeEach(() => {
+    mockApi.getWatchlists.mockResolvedValue([watchlist, familyList])
+    mockApi.getRecommendations.mockResolvedValue([reloaded, revolutions])
+    mockApi.findOrCreateTitle.mockResolvedValue(42)
+    mockApi.addToWatchlist.mockResolvedValue({ id: 90, status: 'WANT_TO_WATCH' })
+  })
+
+  it('shows "More Like This" only with the new list\'s statuses, once they load', async () => {
+    const family = hold<WatchlistEntryResponse[]>()
+    mockApi.getWatchlistEntries.mockImplementation((id: number) =>
+      id === 1 ? Promise.resolve([reloadedEntry]) : family.promise)
+    renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'More Like This' }))
+    await screen.findByRole('link', { name: 'The Matrix Reloaded' })
+    expect(card('The Matrix Reloaded').getByRole('button', { name: /^Status: Watched/ })).toBeInTheDocument()
+
+    switchTo(2)
+    expect(screen.queryByRole('link', { name: 'The Matrix Reloaded' })).not.toBeInTheDocument()
+
+    await family.resolve([revolutionsEntry])
+    expect(card('The Matrix Revolutions').getByRole('button', { name: /^Status: Watching/ })).toBeInTheDocument()
+
+    fireEvent.click(card('The Matrix Reloaded').getByRole('button', { name: 'Add to watchlist' }))
+    await card('The Matrix Reloaded').findByRole('button', { name: /^Status: Want to Watch/ })
+    expect(mockApi.addToWatchlist).toHaveBeenCalledExactlyOnceWith(2, 42, 'WANT_TO_WATCH')
+  })
+
+  it.each(['resolve', 'reject'] as const)('ignores its own add when it settles after a switch (%s)', async how => {
+    const add = hold<{ id: number; status: string }>()
+    mockApi.addToWatchlist.mockReturnValue(add.promise)
+    renderPage()
+    await waitFor(() => expect(heroAdd()).toBeEnabled())
+    fireEvent.click(heroAdd()!)
+    await waitFor(() => expect(mockApi.addToWatchlist).toHaveBeenCalled())
+
+    switchTo(2)
+    await waitFor(() => expect(heroAdd()).toBeEnabled())
+    await (how === 'resolve' ? add.resolve({ id: 90, status: 'WANT_TO_WATCH' }) : add.reject())
+
+    expect(heroAdd()).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /^Status:/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Failed to add. Try again.')).not.toBeInTheDocument()
+  })
+
+  it('ignores its own failed status change after a switch', async () => {
+    const change = hold<void>()
+    mockApi.updateWatchlistEntry.mockReturnValue(change.promise)
+    mockApi.getWatchlistEntries.mockImplementation((id: number) => Promise.resolve(id === 1 ? [matrixEntry] : []))
+    // The page's own picker is hidden for a title on the list
+    function Switcher() {
+      const { selectWatchlist } = useWatchlists()
+      return <button onClick={() => selectWatchlist(2)}>Go to Family</button>
+    }
+    render(
+      <MemoryRouter initialEntries={['/title/movie/tmdb/603']}>
+        <WatchlistProvider>
+          <Switcher />
+          <Routes>
+            <Route path="/title/:type/:source/:externalId" element={<TitleDetailPage />} />
+          </Routes>
+        </WatchlistProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /^Status: Watched/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Watching' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Family' }))
+    await waitFor(() => expect(heroAdd()).toBeEnabled())
+    await change.reject()
+
+    expect(heroAdd()).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /^Status:/ })).not.toBeInTheDocument()
   })
 })

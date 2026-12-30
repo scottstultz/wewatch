@@ -195,3 +195,100 @@ describe('useTitleCardActions confirmation (#462)', () => {
     expect(current().added).toBeNull()
   })
 })
+
+describe('useTitleCardActions per list (#473)', () => {
+  const DUNE = 'tmdb-1'
+
+  it('starts a list without the previous list\'s statuses, and can add to it', async () => {
+    const { current, add, selectList } = setup()
+    await add(dune)
+    expect(current().cardStatus[DUNE]).toBe('WANT_TO_WATCH')
+
+    selectList(2)
+    expect(current().cardStatus[DUNE]).toBeUndefined()
+    expect(current().entryIds[DUNE]).toBeUndefined()
+
+    await add(dune)
+    expect(mockApi.addToWatchlist).toHaveBeenLastCalledWith(2, 1, 'WANT_TO_WATCH')
+  })
+
+  it('never sends an entry id from another list', async () => {
+    const { current, add, selectList } = setup()
+    await add(dune)
+    selectList(2)
+    await act(() => current().handleChangeStatus(dune, 'WATCHED'))
+    await act(() => current().handleRemove(dune))
+
+    expect(mockApi.updateWatchlistEntry).not.toHaveBeenCalled()
+    expect(mockApi.removeFromWatchlist).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['finish', 'WANT_TO_WATCH'],
+    ['fail', 'error'],
+  ] as const)('keeps an add on its own list when it settles after a switch (%s)', async (how, status) => {
+    const settle = holdAdds()
+    const { current, selectList } = setup()
+    act(() => { void current().handleAddToWatchlist(dune, 'WANT_TO_WATCH') })
+    selectList(2)
+    expect(current().cardStatus[DUNE]).toBeUndefined()
+
+    await settle('Dune', how)
+    expect(current().cardStatus[DUNE]).toBeUndefined()
+    expect(current().entryIds[DUNE]).toBeUndefined()
+
+    selectList(1)
+    expect(current().cardStatus[DUNE]).toBe(status)
+  })
+
+  it.each(['change', 'removal'] as const)('puts a failed %s back on its own list after a switch', async kind => {
+    let fail: (e: Error) => void = () => {}
+    const held = () => new Promise<never>((_, reject) => { fail = reject })
+    mockApi.updateWatchlistEntry.mockImplementation(held)
+    mockApi.removeFromWatchlist.mockImplementation(held)
+    const { current, add, selectList } = setup()
+    await add(dune)
+    act(() => {
+      void (kind === 'change' ? current().handleChangeStatus(dune, 'WATCHED') : current().handleRemove(dune))
+    })
+    selectList(2)
+    await act(async () => { fail(new Error('network down')) })
+
+    expect(current().cardStatus[DUNE]).toBeUndefined()
+    selectList(1)
+    expect(current().cardStatus[DUNE]).toBe('WANT_TO_WATCH')
+    expect(current().entryIds[DUNE]).toBe(10)
+  })
+
+  it('writes a late seed to the list it was loaded for', () => {
+    const { current, selectList } = setup()
+    const { setCardStatus, setEntryIds } = current()
+    selectList(2)
+    act(() => {
+      setCardStatus(prev => ({ ...prev, [DUNE]: 'WATCHED' }))
+      setEntryIds(prev => ({ ...prev, [DUNE]: 7 }))
+    })
+
+    expect(current().cardStatus).toEqual({})
+    expect(current().entryIds).toEqual({})
+  })
+
+  it('closes an open status picker', async () => {
+    const { current, add, selectList } = setup()
+    await add(dune)
+    act(() => current().togglePicker(dune))
+    expect(current().pickingKey).toBe(DUNE)
+    selectList(2)
+
+    expect(current().pickingKey).toBeNull()
+  })
+
+  it('keeps an add in progress when entries are merged for the same list (#305)', () => {
+    holdAdds()
+    const { current } = setup()
+    act(() => { void current().handleAddToWatchlist(dune, 'WANT_TO_WATCH') })
+    act(() => current().setCardStatus(prev => ({ ...prev, 'tmdb-2': 'WATCHED' })))
+
+    expect(current().cardStatus).toEqual({ [DUNE]: 'loading', 'tmdb-2': 'WATCHED' })
+  })
+})

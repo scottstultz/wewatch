@@ -11,18 +11,32 @@ import type { TitleSearchResponse, WatchStatus } from '../types/api'
 /** How long "Added … to …" stays (#462). */
 export const ADDED_MESSAGE_MS = 6000
 
+/** One list's cards, by `cardKey`. */
+interface ListCards {
+  status: Record<string, CardStatus>
+  entryIds: Record<string, number>
+}
+
+const NO_CARDS: ListCards = { status: {}, entryIds: {} }
+
 /**
  * Add-to-watchlist state machine shared by every page that renders TitleCards.
  * Each mutation updates optimistically and reverts on failure; the caller gets
  * setCardStatus/setEntryIds so it can seed both from an existing watchlist.
  *
+ * Everything is kept per list (#473). The setters and handlers belong to the list that was
+ * selected when they were created, so an answer that arrives after a switch can't touch
+ * the new list's cards.
+ *
  * `added` and `statusDialog` confirm the last add and let it be changed (#462): render
  * them with UndoSnackbar and StatusDialog.
  */
 export function useTitleCardActions(api: ApiClient, selectedWatchlistId: number | null) {
-  const [cardStatus, setCardStatus] = useState<Record<string, CardStatus>>({})
-  const [entryIds, setEntryIds] = useState<Record<string, number>>({})
-  const [pickingKey, setPickingKey] = useState<string | null>(null)
+  const listKey = String(selectedWatchlistId)
+  const [cardsByList, setCardsByList] = useState<Record<string, ListCards>>({})
+  const { status: cardStatus, entryIds } = cardsByList[listKey] ?? NO_CARDS
+  const [picking, setPicking] = useState<{ listKey: string; key: string } | null>(null)
+  const pickingKey = picking?.listKey === listKey ? picking.key : null
   const { watchlists } = useWatchlists()
   // An object, so that adding the same title again restarts the timer
   const [lastAdded, setLastAdded] = useState<{ title: TitleSearchResponse; watchlistId: number } | null>(null)
@@ -30,6 +44,20 @@ export function useTitleCardActions(api: ApiClient, selectedWatchlistId: number 
   // Adds can finish out of order; the one tapped last keeps the message
   const tapCountRef = useRef(0)
   const shownTapRef = useRef(0)
+
+  const setCardStatus = useCallback((update: (prev: ListCards['status']) => ListCards['status']) => {
+    setCardsByList(prev => {
+      const cards = prev[listKey] ?? NO_CARDS
+      return { ...prev, [listKey]: { ...cards, status: update(cards.status) } }
+    })
+  }, [listKey])
+
+  const setEntryIds = useCallback((update: (prev: ListCards['entryIds']) => ListCards['entryIds']) => {
+    setCardsByList(prev => {
+      const cards = prev[listKey] ?? NO_CARDS
+      return { ...prev, [listKey]: { ...cards, entryIds: update(cards.entryIds) } }
+    })
+  }, [listKey])
 
   // Stays while the options are open, which also gives focus somewhere to go back to
   useEffect(() => {
@@ -66,13 +94,13 @@ export function useTitleCardActions(api: ApiClient, selectedWatchlistId: number 
 
   function togglePicker(title: TitleSearchResponse) {
     const key = cardKey(title)
-    setPickingKey(prev => (prev === key ? null : key))
+    setPicking(pickingKey === key ? null : { listKey, key })
   }
 
   async function handleChangeStatus(title: TitleSearchResponse, newStatus: WatchStatus) {
     if (!selectedWatchlistId) return
     const key = cardKey(title)
-    setPickingKey(null)
+    setPicking(null)
     const entryId = entryIds[key]
     const previous = cardStatus[key]
     if (entryId == null || previous === newStatus) return
@@ -87,7 +115,7 @@ export function useTitleCardActions(api: ApiClient, selectedWatchlistId: number 
   async function handleRemove(title: TitleSearchResponse) {
     if (!selectedWatchlistId) return
     const key = cardKey(title)
-    setPickingKey(null)
+    setPicking(null)
     const entryId = entryIds[key]
     const previous = cardStatus[key]
     if (entryId == null) return
