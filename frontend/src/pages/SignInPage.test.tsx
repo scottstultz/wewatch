@@ -170,6 +170,59 @@ describe('SignInPage', () => {
     })
   })
 
+  // #466: Google is the first option, wherever the email side of the page has got to.
+  describe('Google first (#466)', () => {
+    beforeEach(() => {
+      stubGoogleIdentityServices()
+    })
+
+    const inOrder = (...elements: Element[]) =>
+      elements.every(
+        (el, i) =>
+          i === 0 ||
+          Boolean(elements[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
+      )
+    const googleSlot = () => document.querySelector('.sign-in-button-wrap')!
+    const divider = () => document.querySelector('.sign-in-divider')!
+
+    it('puts Google above the divider, the email button and "Create one"', () => {
+      renderPage()
+
+      expect(
+        inOrder(
+          googleSlot(),
+          divider(),
+          screen.getByRole('button', { name: 'Sign in with email' }),
+          screen.getByRole('button', { name: 'Create one' }),
+        ),
+      ).toBe(true)
+    })
+
+    it.each([
+      ['Sign in with email', 'Create one'],
+      ['Create one', 'Sign in'],
+    ])('keeps Google above the form after "%s"', (button, toggle) => {
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: button }))
+
+      expect(
+        inOrder(
+          googleSlot(),
+          divider(),
+          screen.getByLabelText('Email'),
+          screen.getByRole('button', { name: toggle }),
+        ),
+      ).toBe(true)
+    })
+
+    it('words the divider "or"', () => {
+      renderPage()
+
+      expect(divider()).toHaveTextContent(/^or$/)
+    })
+  })
+
   // #427: a blocked or failed Google script used to leave an empty slot with no explanation.
   describe('Google script unavailable (#427)', () => {
     const MESSAGE = 'Google sign-in is unavailable. Use email and password instead.'
@@ -274,6 +327,28 @@ describe('SignInPage', () => {
       advance(5000)
 
       expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument()
+    })
+
+    // #466: with nothing above it, the divider would separate the message from the way in.
+    it('drops the divider when the script fails to load (#466)', () => {
+      renderPage()
+      expect(document.querySelector('.sign-in-divider')).toBeInTheDocument()
+
+      fireEvent.error(script)
+
+      expect(document.querySelector('.sign-in-divider')).not.toBeInTheDocument()
+      expect(screen.getByText(MESSAGE)).toBeInTheDocument()
+    })
+
+    it('drops the divider after the timeout and restores it if the script loads late (#466)', () => {
+      renderPage()
+      advance(5000)
+      expect(document.querySelector('.sign-in-divider')).not.toBeInTheDocument()
+
+      stubGoogleIdentityServices()
+      fireEvent.load(script)
+
+      expect(document.querySelector('.sign-in-divider')).toBeInTheDocument()
     })
 
     it('leaves no timer running after unmount', () => {

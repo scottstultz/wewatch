@@ -679,6 +679,16 @@ a {
   background: var(--surface-track);
 }
 
+/* Keeps the page still when Google's 240x40px button loads (#466): the height is held for it, and
+   on a narrow phone it overflows evenly into the card's padding instead of widening the card. */
+.sign-in-google {
+  min-width: 0;
+  min-height: 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+
 .sign-in-button-wrap {
   display: flex;
   justify-content: center;
